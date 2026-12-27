@@ -32,12 +32,12 @@ open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum; *-distribʳ-sum)
 import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid as CM
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
+open import Probability.FibreSum R using (pointˡ)
 open import Ring.NaturalSolver R using (solve; _:=_; _:+_; _:*_; con)
 
 -- Σ_d [d = x]·f(d) = f(x).
 delta : ∀ {N} (x : Fin N) (f : Fin N → Carrier) → sum (λ d → (if does (d ≟ x) then 1# else 0#) * f d) ≈ f x
-delta {suc N} Fin.zero f = trans (+-cong (*-identityˡ _) (trans (CM.sum-cong-≋ {N} {λ d → 0# * f (Fin.suc d)} {λ _ → 0#} (λ d → zeroˡ _)) (CM.sum-replicate-zero N))) (+-identityʳ _)
-delta {suc N} (Fin.suc x) f = trans (+-cong (zeroˡ _) (delta x (λ d → f (Fin.suc d)))) (+-identityˡ _)
+delta = pointˡ
 
 module Draws {N : ℕ} (P : Fin N → Carrier) (acc : Fin N → Bool) where
 
