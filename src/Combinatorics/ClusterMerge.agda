@@ -225,3 +225,151 @@ module Stage (nN : ℕ) where
         GO≤ = m≤n+m _ _
         fin : M + 48 * G * out e n ≤ 49 * M
         fin = ≤-trans (+-mono-≤ (≤-refl {M}) (≤-trans (ℕP.≤-reflexive (ℕP.*-assoc 48 G (out e n))) (*-monoʳ-≤ 48 GO≤))) (ℕP.≤-reflexive (solve 1 (λ x → x :+ con 48 :* x := con 49 :* x) refl M))
+
+  -- Pointwise facts about a merging of names `next` in which every cluster that moves joins one that stays.
+  module Pointwise {next : N → N} (st : ∀ m → (next m ≡ m → ⊥) → next (next m) ≡ next m) where
+    mv : N → Bool
+    mv m = not (eqb (next m) m)
+
+    b2n-≤1 : ∀ b → b2n b ≤ 1
+    b2n-≤1 true = ≤-refl
+    b2n-≤1 false = z≤n
+
+    -- A cluster that moves is joined along one pair; the pair is cut before and, unless it joins, after.
+    pw2 : ∀ m n → b2n (not (eqb (next m) (next n))) + b2n (mv m ∧ eqb n (next m)) + b2n (mv n ∧ eqb m (next n))
+                  ≤ b2n (not (eqb m n))
+    pw2 m n with eq-dec (next m) m | eq-dec (next n) n
+    ... | inj₁ sm | inj₁ sn rewrite sm | sn | eqb-refl m | eqb-refl n =
+          ℕP.≤-reflexive (trans (ℕP.+-identityʳ _) (ℕP.+-identityʳ _))
+    ... | inj₂ nsm | inj₁ sn rewrite sn | eqb-refl n | eqb-≢ nsm with eq-dec n (next m)
+    ...   | inj₁ p rewrite p | eqb-refl (next m) | eqb-≢ (λ q → nsm (sym q)) = ≤-refl
+    ...   | inj₂ ne with eq-dec m n
+    ...     | inj₁ refl = ⊥-elim (nsm sn)
+    ...     | inj₂ mn rewrite eqb-≢ ne | eqb-≢ (λ q → ne (sym q)) | eqb-≢ mn = ≤-refl
+    pw2 m n | inj₁ sm | inj₂ nsn rewrite sm | eqb-refl m | eqb-≢ nsn with eq-dec m (next n)
+    ... | inj₁ p rewrite eqb-≡ p | eqb-≢ (λ q → nsn (trans (sym p) q)) = ≤-refl
+    ... | inj₂ ne with eq-dec m n
+    ...   | inj₁ q = ⊥-elim (nsn (trans (cong next (sym q)) (trans sm q)))
+    ...   | inj₂ mn rewrite eqb-≢ ne | eqb-≢ mn = ≤-refl
+    pw2 m n | inj₂ nsm | inj₂ nsn
+      rewrite eqb-≢ nsm | eqb-≢ nsn
+            | eqb-≢ {n} {next m} (λ p → nsn (trans (cong next p) (trans (st m nsm) (sym p))))
+            | eqb-≢ {m} {next n} (λ p → nsm (trans (cong next p) (trans (st n nsn) (sym p)))) with eq-dec m n
+    ... | inj₁ refl rewrite eqb-refl (next n) | eqb-refl n = ≤-refl
+    ... | inj₂ mn rewrite eqb-≢ mn = ≤-trans (ℕP.≤-reflexive (trans (ℕP.+-identityʳ _) (ℕP.+-identityʳ _))) (b2n-≤1 _)
+
+    bool3 : ∀ a b c → b2n (c ∧ (a ∨ b)) ≤ b2n (a ∧ c) + b2n (b ∧ c)
+    bool3 true true true = s≤s z≤n
+    bool3 true true false = z≤n
+    bool3 true false true = ≤-refl
+    bool3 true false false = z≤n
+    bool3 false true true = ≤-refl
+    bool3 false true false = z≤n
+    bool3 false false true = z≤n
+    bool3 false false false = z≤n
+
+    pw1 : ∀ m n → b2n (not (eqb m n) ∧ (mv m ∨ mv n)) ≤ b2n (mv m ∧ not (eqb m n)) + b2n (mv n ∧ not (eqb n m))
+    pw1 m n rewrite eqb-sym n m = bool3 (mv m) (mv n) (not (eqb m n))
+
+  b2n-∧ : ∀ a b → b2n (a ∧ b) ≡ b2n a * b2n b
+  b2n-∧ true b = sym (ℕP.*-identityˡ _)
+  b2n-∧ false b = refl
+
+  b2n-eqb : ∀ m n → b2n (eqb m n) ≡ δ m n
+  b2n-eqb m n with eq-dec m n
+  ... | inj₁ p rewrite eqb-≡ p = sym (δ-≡ p)
+  ... | inj₂ np rewrite eqb-≢ np = sym (δ-≢ np)
+
+  ΣΣ : (N → N → ℕ) → ℕ
+  ΣΣ f = ΣN λ m → ΣN λ n → f m n
+
+  ΣΣ-mono : {f g : N → N → ℕ} → (∀ m n → f m n ≤ g m n) → ΣΣ f ≤ ΣΣ g
+  ΣΣ-mono h = Σ-mono λ m → Σ-mono λ n → h m n
+
+  ΣΣ-cong : {f g : N → N → ℕ} → (∀ m n → f m n ≡ g m n) → ΣΣ f ≡ ΣΣ g
+  ΣΣ-cong h = Σ-cong λ m → Σ-cong λ n → h m n
+
+  ΣΣ-+ : (f g : N → N → ℕ) → ΣΣ (λ m n → f m n + g m n) ≡ ΣΣ f + ΣΣ g
+  ΣΣ-+ f g = trans (Σ-cong λ m → Σ-+ (f m) (g m)) (Σ-+ (λ m → ΣN (f m)) (λ m → ΣN (g m)))
+
+  ΣΣ-swap : (f : N → N → ℕ) → ΣΣ f ≡ ΣΣ (λ m n → f n m)
+  ΣΣ-swap f = Σ-swap f
+
+  -- Sums along one selected neighbour.
+  sel-row : (b : Bool) (K : N → ℕ) (j : N) → ΣN (λ n → b2n b * (δ n j * K n)) ≡ b2n b * K j
+  sel-row b K j = trans (Σ-*ᴺ (b2n b) (λ n → δ n j * K n)) (cong (b2n b *_) (Σ-δ K j))
+
+  module CutNext {G : ℕ} {vc : N → ℕ} {e : Mat} (esym : ∀ m n → e m n ≡ e n m)
+                 {s : ℕ} {next : N → N} (R : Rule G vc e s next) where
+    st : ∀ m → (next m ≡ m → ⊥) → next (next m) ≡ next m
+    st m mv = proj₁ (moves-stay R m mv)
+    open Pointwise st
+
+    SJ SMv : ℕ
+    SJ = ΣN λ m → b2n (mv m) * e m (next m)
+    SMv = ΣN λ m → b2n (mv m) * out e m
+
+    -- Darts along which clusters move.
+    J-sum : ΣΣ (λ m n → b2n (mv m ∧ eqb n (next m)) * e m n) ≡ SJ
+    J-sum = Σ-cong λ m → trans (Σ-cong λ n → trans
+        (cong (_* e m n) (trans (b2n-∧ (mv m) (eqb n (next m))) (cong (b2n (mv m) *_) (b2n-eqb n (next m)))))
+        (ℕP.*-assoc (b2n (mv m)) (δ n (next m)) (e m n)))
+      (sel-row (mv m) (λ n → e m n) (next m))
+
+    J'-sum : ΣΣ (λ m n → b2n (mv n ∧ eqb m (next n)) * e m n) ≡ SJ
+    J'-sum = trans (ΣΣ-swap _) (trans (ΣΣ-cong λ m n → cong (b2n (mv m ∧ eqb n (next m)) *_) (esym n m)) J-sum)
+
+    Mv-sum : ΣΣ (λ m n → b2n (mv m ∧ not (eqb m n)) * e m n) ≡ SMv
+    Mv-sum = Σ-cong λ m → trans (Σ-cong λ n → trans (cong (_* e m n) (b2n-∧ (mv m) (not (eqb m n)))) (ℕP.*-assoc (b2n (mv m)) _ _))
+      (Σ-*ᴺ (b2n (mv m)) (λ n → b2n (neb m n) * e m n))
+
+    Mv'-sum : ΣΣ (λ m n → b2n (mv n ∧ not (eqb n m)) * e m n) ≡ SMv
+    Mv'-sum = trans (ΣΣ-swap _) (trans (ΣΣ-cong λ m n → cong (b2n (mv m ∧ not (eqb m n)) *_) (esym n m)) Mv-sum)
+
+    moved : ℕ
+    moved = cnt e (λ m n → not (eqb m n) ∧ (mv m ∨ mv n))
+
+    -- At most two darts leave a cluster that moves for each dart that it moves along.
+    moved-le : moved ≤ SMv + SMv
+    moved-le = ≤-trans (ΣΣ-mono λ m n → *-monoˡ-≤ (e m n) (pw1 m n))
+      (ℕP.≤-reflexive (trans (ΣΣ-cong λ m n → ℕP.*-distribʳ-+ (e m n) (b2n (mv m ∧ not (eqb m n))) (b2n (mv n ∧ not (eqb n m))))
+         (trans (ΣΣ-+ (λ m n → b2n (mv m ∧ not (eqb m n)) * e m n) (λ m n → b2n (mv n ∧ not (eqb n m)) * e m n))
+           (cong₂ _+_ Mv-sum Mv'-sum))))
+
+    -- The pairs that become uncut or move along: cut after + 2 SJ ≤ cut before.
+    joined-le : cut (push next e) + (SJ + SJ) ≤ cut e
+    joined-le = ≤-trans (ℕP.≤-reflexive eq) (ΣΣ-mono λ m n → *-monoˡ-≤ (e m n) (pw2 m n))
+      where
+        A J J' : N → N → ℕ
+        A m n = b2n (not (eqb (next m) (next n)))
+        J m n = b2n (mv m ∧ eqb n (next m))
+        J' m n = b2n (mv n ∧ eqb m (next n))
+        eq : cut (push next e) + (SJ + SJ) ≡ ΣΣ (λ m n → (A m n + J m n + J' m n) * e m n)
+        eq = trans (cong₂ _+_ (push-cnt next e neb) (cong₂ _+_ (sym J-sum) (sym J'-sum)))
+             (trans (sym (ℕP.+-assoc (ΣΣ (λ m n → A m n * e m n)) (ΣΣ (λ m n → J m n * e m n)) (ΣΣ (λ m n → J' m n * e m n))))
+             (trans (cong (_+ ΣΣ (λ m n → J' m n * e m n)) (sym (ΣΣ-+ (λ m n → A m n * e m n) (λ m n → J m n * e m n))))
+             (trans (sym (ΣΣ-+ (λ m n → A m n * e m n + J m n * e m n) (λ m n → J' m n * e m n)))
+               (ΣΣ-cong λ m n → sym (trans (ℕP.*-distribʳ-+ (e m n) (A m n + J m n) (J' m n)) (cong (_+ J' m n * e m n) (ℕP.*-distribʳ-+ (e m n) (A m n) (J m n))))))))
+
+    -- A cluster that moves has fewer than 48 e m (next m) darts leaving it, as it is lighter than 48 G e m (next m).
+    out-heavy : ∀ m → (next m ≡ m → ⊥) → out e m < 48 * e m (next m)
+    out-heavy m nsm = ℕP.*-cancelˡ-< G (out e m) (48 * e m (next m))
+      (ℕP.≤-<-trans (m≤n+m _ _) (subst (mass G vc e m <_) (solve 2 (λ g y → con 48 :* g :* y := g :* (con 48 :* y)) refl G (e m (next m))) hv))
+      where hv = proj₂ (moves-stay R m nsm)
+
+    moves-le : SMv ≤ 48 * SJ
+    moves-le = ≤-trans (Σ-mono λ m → row m) (ℕP.≤-reflexive (Σ-*ᴺ 48 (λ m → b2n (mv m) * e m (next m))))
+      where
+        row : ∀ m → b2n (mv m) * out e m ≤ 48 * (b2n (mv m) * e m (next m))
+        row m with eq-dec (next m) m
+        ... | inj₁ sm rewrite sm | eqb-refl m = z≤n
+        ... | inj₂ nsm rewrite eqb-≢ nsm = one {out e m} {e m (next m)} (out-heavy m nsm)
+          where
+            one : ∀ {a b} → a < 48 * b → 1 * a ≤ 48 * (1 * b)
+            one {a} {b} h = subst₂ _≤_ (sym (ℕP.*-identityˡ a)) (cong (48 *_) (sym (ℕP.*-identityˡ b))) (<⇒≤ h)
+
+    -- One stage removes at least 1/48 of the darts between two different clusters of which at least one moves.
+    cut-next : 48 * cut (push next e) + moved ≤ 48 * cut e
+    cut-next = ≤-trans (+-mono-≤ (≤-refl {48 * cut (push next e)}) (≤-trans moved-le (+-mono-≤ moves-le moves-le)))
+      (≤-trans (ℕP.≤-reflexive (solve 2 (λ c j → con 48 :* c :+ (con 48 :* j :+ con 48 :* j) := con 48 :* (c :+ (j :+ j))) refl (cut (push next e)) SJ))
+        (*-monoʳ-≤ 48 joined-le))
