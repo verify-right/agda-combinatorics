@@ -116,3 +116,23 @@ module FaceLengths where
                      sum ℓ ≡ 2 * E → V + F + 2 * γ ≡ E + 2 → E + 6 ≤ 3 * (V + 2 * γ)
   edge-bound-faces ℓ big V E γ tot eul =
     EdgeBound.edge-bound V E _ γ eul (ℕP.≤-trans (three-F≤sum ℓ big) (ℕP.≤-reflexive tot))
+
+-- Ordered adjacent pairs. A simple map has 2E ordered adjacent pairs of vertices. From E + 6 ≤ 3(V + 2γ) one gets
+-- 2E ≤ 12 (V + γ), the form used to divide maps of small genus into bounded clusters (abc-lean
+-- `IsMapOfGenus.card_le`, which proves it for maps given by rotation systems on a free group).
+module PairBound where
+  open import Data.Nat.Base using (_*_)
+  import Data.Nat.Properties as ℕP
+  import Data.Nat.Solver as NS
+  open NS.+-*-Solver
+
+  pair-bound : ∀ V E γ → E + 6 ≤ 3 * (V + 2 * γ) → 2 * E ≤ 12 * (V + γ)
+  pair-bound V E γ h = ℕP.≤-trans step1 (ℕP.≤-trans (ℕP.≤-reflexive eq1) step2)
+    where
+      step1 : 2 * E ≤ 2 * (3 * (V + 2 * γ))
+      step1 = ℕP.*-monoʳ-≤ 2 (ℕP.≤-trans (ℕP.m≤m+n E 6) h)
+      eq1 : 2 * (3 * (V + 2 * γ)) ≡ 6 * V + 12 * γ
+      eq1 = solve 2 (λ v g → con 2 :* (con 3 :* (v :+ con 2 :* g)) := con 6 :* v :+ con 12 :* g) refl V γ
+      step2 : 6 * V + 12 * γ ≤ 12 * (V + γ)
+      step2 = ℕP.≤-trans (ℕP.+-monoˡ-≤ (12 * γ) (ℕP.*-monoˡ-≤ V (ℕP.m≤n+m 6 6)))
+                (ℕP.≤-reflexive (solve 2 (λ v g → con 12 :* v :+ con 12 :* g := con 12 :* (v :+ g)) refl V γ))
