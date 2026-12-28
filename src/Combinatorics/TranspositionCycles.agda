@@ -265,3 +265,35 @@ cycles-tr-merge π inj i j ij nr =
     ρ y = tr i j (π y)
     ρinj : Injective _≡_ _≡_ ρ
     ρinj e = inj (tr-inj i j ij e)
+
+------------------------------------------------------------------------
+-- Multiplication on the right: π ∘ tr i j = tr (π i) (π j) ∘ π.
+
+tr-nat : (π : Fin n → Fin n) → Injective _≡_ _≡_ π → (i j : Fin n) → ∀ y →
+         π (tr i j y) ≡ tr (π i) (π j) (π y)
+tr-nat π inj i j y with tc i j y
+... | at-i p = trans (cong π (tr-i i j y p))
+                 (sym (tr-i (π i) (π j) (π y) (cong π p)))
+... | at-j p q = trans (cong π (tr-j i j y p q))
+                   (sym (tr-j (π i) (π j) (π y) (λ e → p (inj e)) (cong π q)))
+... | other p q = trans (cong π (tr-o i j y p q))
+                    (sym (tr-o (π i) (π j) (π y) (λ e → p (inj e)) (λ e → q (inj e))))
+
+reach-shift : (π : Fin n → Fin n) → Injective _≡_ _≡_ π → (i j : Fin n) →
+              Reach π (π i) (π j) → Reach π i j
+reach-shift π inj i j (m , e) = m , inj (trans (iter-comm π 1 m i) e)
+
+reach-unshift : (π : Fin n → Fin n) (i j : Fin n) → Reach π i j → Reach π (π i) (π j)
+reach-unshift π i j (m , e) = m , trans (sym (iter-comm π 1 m i)) (cong π e)
+
+cycles-tr-split-right : (π : Fin n → Fin n) → Injective _≡_ _≡_ π → (i j : Fin n) → (i ≡ j → ⊥) → Reach π i j →
+                        cycles (λ y → π (tr i j y)) ≡ cycles π + 1
+cycles-tr-split-right π inj i j ij r =
+  trans (cycles-cong (tr-nat π inj i j))
+        (cycles-tr-split π inj (π i) (π j) (λ e → ij (inj e)) (reach-unshift π i j r))
+
+cycles-tr-merge-right : (π : Fin n → Fin n) → Injective _≡_ _≡_ π → (i j : Fin n) → (i ≡ j → ⊥) → (Reach π i j → ⊥) →
+                        cycles (λ y → π (tr i j y)) + 1 ≡ cycles π
+cycles-tr-merge-right π inj i j ij nr =
+  trans (cong (_+ 1) (cycles-cong (tr-nat π inj i j)))
+        (cycles-tr-merge π inj (π i) (π j) (λ e → ij (inj e)) (λ r → nr (reach-shift π inj i j r)))
