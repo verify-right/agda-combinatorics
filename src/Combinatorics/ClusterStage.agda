@@ -60,12 +60,14 @@ private
     trans (Σ-cong λ n' → trans (sym (Σ-*ᴺ (b2n (R m' n')) (λ n → δ (f n) n' * e m n))) (Σ-cong λ n → swap3 (b2n (R m' n')) (δ (f n) n') (e m n)))
           (Σ-fiber f (λ n' n → b2n (R m' n') * e m n))
 
+-- Row sums after a stage.
+push-row : (f : N → N) (e : Mat) (R : Rel) (m' : N) →
+  ΣN (λ n' → b2n (R m' n') * push f e m' n') ≡ ΣN λ m → δ (f m) m' * ΣN λ n → b2n (R m' (f n)) * e m n
+push-row f e R m' =
+  trans (Σ-cong (λ n' → trans (sym (Σ-*ᴺ (b2n (R m' n')) (λ m → δ (f m) m' * ΣN λ n → δ (f n) n' * e m n))) (Σ-cong λ m → swap3 (b2n (R m' n')) (δ (f m) m') (ΣN λ n → δ (f n) n' * e m n))))
+  (trans (Σ-swap (λ n' m → δ (f m) m' * (b2n (R m' n') * ΣN λ n → δ (f n) n' * e m n)))
+  (Σ-cong λ m → trans (Σ-*ᴺ (δ (f m) m') (λ n' → b2n (R m' n') * ΣN λ n → δ (f n) n' * e m n)) (cong (δ (f m) m' *_) (fiber-row f e R m' m))))
+
 -- Counting after a stage is counting before it with the relation pulled back.
 push-cnt : (f : N → N) (e : Mat) (R : Rel) → cnt (push f e) R ≡ cnt e (λ m n → R (f m) (f n))
-push-cnt f e R = trans (Σ-cong inner) (Σ-fiber f (λ m' m → ΣN λ n → b2n (R m' (f n)) * e m n))
-  where
-    inner : (m' : N) → ΣN (λ n' → b2n (R m' n') * push f e m' n') ≡ ΣN λ m → δ (f m) m' * ΣN λ n → b2n (R m' (f n)) * e m n
-    inner m' =
-      trans (Σ-cong (λ n' → trans (sym (Σ-*ᴺ (b2n (R m' n')) (λ m → δ (f m) m' * ΣN λ n → δ (f n) n' * e m n))) (Σ-cong λ m → swap3 (b2n (R m' n')) (δ (f m) m') (ΣN λ n → δ (f n) n' * e m n))))
-      (trans (Σ-swap (λ n' m → δ (f m) m' * (b2n (R m' n') * ΣN λ n → δ (f n) n' * e m n)))
-      (Σ-cong λ m → trans (Σ-*ᴺ (δ (f m) m') (λ n' → b2n (R m' n') * ΣN λ n → δ (f n) n' * e m n)) (cong (δ (f m) m' *_) (fiber-row f e R m' m))))
+push-cnt f e R = trans (Σ-cong (push-row f e R)) (Σ-fiber f (λ m' m → ΣN λ n → b2n (R m' (f n)) * e m n))
