@@ -12,8 +12,8 @@ open import Data.Nat.Base using (ℕ)
 
 module Combinatorics.ClusterDecay (nN : ℕ) where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _<_; z≤n; s≤s)
-open import Data.Nat.Properties as ℕP using (*-monoʳ-≤; *-monoˡ-≤; +-mono-≤; ≤-refl; ≤-trans; m≤m+n; m≤n+m)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _^_; _≤_; _<_; z≤n; s≤s)
+open import Data.Nat.Properties as ℕP using (*-monoʳ-≤; *-monoˡ-≤; +-mono-≤; ≤-refl; ≤-trans; m≤m+n; m≤n+m; n≤1+n)
 open import Data.Nat.Solver using (module +-*-Solver)
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
@@ -21,6 +21,7 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans; subst)
 open import Combinatorics.FinSum
+open import Combinatorics.GeometricDecay using (decay-final-upto)
 open import Combinatorics.ClusterMerge using (module Stage)
 open Stage nN
 open +-*-Solver
@@ -238,3 +239,53 @@ module Stages (r : Run) (G γ : ℕ)
         (4 * V + G * cutS s) + (4 * V + G * cutS (suc s)) ≤⟨ +-mono-≤ (≤-refl {4 * V + G * cutS s}) (+-mono-≤ (≤-refl {4 * V}) (*-monoʳ-≤ G (smaller s))) ⟩
         (4 * V + G * cutS s) + (4 * V + G * cutS s)       ≡⟨ solve 1 (λ x → x :+ x := con 2 :* x) refl (4 * V + G * cutS s) ⟩
         2 * (4 * V + G * cutS s) ∎
+
+  -- The mass of a cluster grows by at most 49 per stage.
+  clusterMass-le : (∀ n → massS 0 n ≤ 4 * (G + 1)) → ∀ s n → massS s n ≤ 4 * (G + 1) * 49 ^ s
+  clusterMass-le h0 zero n = ≤-trans (h0 n) (ℕP.≤-reflexive (sym (ℕP.*-identityʳ _)))
+  clusterMass-le h0 (suc s) n = ≤-trans (Merge.mass-next-le (esym s) (rule s) n)
+    (≤-trans (*-monoʳ-≤ 49 (clusterMass-le h0 s n))
+             (ℕP.≤-reflexive (solve 2 (λ x p → con 49 :* (x :* p) := x :* (con 49 :* p)) refl (4 * (G + 1)) (49 ^ s))))
+
+  -- Few darts leave the lastc clusters: with G = 2^g, after 192 g stages
+  -- G · cut ≤ 8 V + γ B, where B = 4 (G + 1) 49^(192 g) bounds the masses.
+  card-cut-le : (∀ n → massS 0 n ≤ 4 * (G + 1)) → cutS 0 ≤ 4 * V → ∀ g → G ≡ 2 ^ g →
+                G * cutS (192 * g) ≤ 8 * V + γ * (4 * (G + 1) * 49 ^ (192 * g))
+  card-cut-le h0 cut0 g hG = subst (λ x → G * cutS x ≤ 8 * V + γ * (4 * (G + 1) * 49 ^ (192 * g))) idx fin
+    where
+      B = 4 * (G + 1) * 49 ^ (192 * g)
+      c : ℕ → ℕ
+      c i = G * cutS (2 * i)
+      D = 4 * V + γ * B
+
+      idx : 2 * (96 * g) ≡ 192 * g
+      idx = solve 1 (λ g' → con 2 :* (con 96 :* g') := con 192 :* g') refl g
+
+      idx2 : ∀ i → 2 * suc i ≡ suc (suc (2 * i))
+      idx2 = solve 1 (λ i → con 2 :* (con 1 :+ i) := con 2 :+ con 2 :* i) refl
+
+      mass-B : ∀ t → t ≤ 192 * g → ∀ n → massS t n ≤ B
+      mass-B t le n = ≤-trans (clusterMass-le h0 t n) (*-monoʳ-≤ (4 * (G + 1)) (ℕP.^-monoʳ-≤ 49 le))
+
+      step : ∀ i → i < 96 * g → 96 * c (suc i) ≤ 95 * c i + D
+      step i lt = subst (λ x → 96 * (G * cutS x) ≤ 95 * c i + D) (sym (idx2 i))
+        (card-cut-add-two (2 * i) B (mass-B (2 * i) le0) (mass-B (suc (2 * i)) le1))
+        where
+          le2 : suc (suc (2 * i)) ≤ 192 * g
+          le2 = ≤-trans (ℕP.≤-reflexive (sym (idx2 i))) (≤-trans (*-monoʳ-≤ 2 lt) (ℕP.≤-reflexive idx))
+          le1 : suc (2 * i) ≤ 192 * g
+          le1 = ≤-trans (n≤1+n _) le2
+          le0 : 2 * i ≤ 192 * g
+          le0 = ≤-trans (n≤1+n _) le1
+
+      start0 : c 0 ≤ 2 ^ g * (4 * V)
+      start0 = subst (λ x → G * cutS 0 ≤ x * (4 * V)) hG (*-monoʳ-≤ G cut0)
+
+      lastc : G * cutS (2 * (96 * g)) ≤ 4 * V + D
+      lastc = decay-final-upto c D (4 * V) g step start0
+
+      fin : G * cutS (2 * (96 * g)) ≤ 8 * V + γ * B
+      fin = begin
+        G * cutS (2 * (96 * g))   ≤⟨ lastc ⟩
+        4 * V + D                 ≡⟨ solve 3 (λ v γ' b → con 4 :* v :+ (con 4 :* v :+ γ' :* b) := con 8 :* v :+ γ' :* b) refl V γ B ⟩
+        8 * V + γ * B             ∎
