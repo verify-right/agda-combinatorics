@@ -20,7 +20,7 @@ open import Data.Empty using (⊥)
 import Data.Nat.Properties as ℕP
 open import Data.Fin.Base using (Fin)
 open import Function.Definitions using (Injective)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; sym; subst)
 open import Combinatorics.Orbit
 open import Combinatorics.OrbitCount using (module Count)
 open Count using (cycles)
@@ -75,3 +75,149 @@ faces-delete-merge φ inj d e de nr nfe nd =
     nfe' p = nfe (trans (sym (cong φ (tr-j d e e (λ q → de (sym q)) refl))) p)
     m : cycles ψ + 1 ≡ cycles φ
     m = cycles-tr-merge-right φ inj d e de nr
+
+------------------------------------------------------------------------
+-- The deleted face permutation is the composite of the deleted involution and the deleted rotation.
+--
+-- With φ = α ∘ σ, α d = e = α e⁻¹ and α an involution, deleting the edge {d, e} from α and σ separately,
+--   α' = tr d e ∘ α   and   σ' = sc (sc σ d) e,
+-- gives α' ∘ σ' = `face-delete φ d e`, pointwise.
+
+module FaceDelete (σ α : Fin n → Fin n) (inj : Injective _≡_ _≡_ σ) (inv : ∀ x → α (α x) ≡ x)
+                  (d e : Fin n) (de : d ≡ e → ⊥) (αd : α d ≡ e) where
+
+  open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+  open import Data.Empty using (⊥-elim)
+  open import Relation.Nullary using (Dec; yes; no)
+  import Data.Fin.Properties as FP
+
+  ed : e ≡ d → ⊥
+  ed p = de (sym p)
+
+  αe : α e ≡ d
+  αe = trans (cong α (sym αd)) (inv d)
+
+  α-d : ∀ x → α x ≡ d → x ≡ e
+  α-d x p = trans (sym (inv x)) (trans (cong α p) αd)
+
+  α-e : ∀ x → α x ≡ e → x ≡ d
+  α-e x p = trans (sym (inv x)) (trans (cong α p) αe)
+
+  Tα : ∀ x → (x ≡ d → ⊥) → (x ≡ e → ⊥) → tr d e (α x) ≡ α x
+  Tα x nd ne = tr-o d e (α x) (λ p → ne (α-d x p)) (λ p → nd (α-e x p))
+
+  ψ : Fin n → Fin n
+  ψ y = α (σ (tr d e y))
+
+  ψ-o : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → ψ y ≡ α (σ y)
+  ψ-o y nd ne = cong (λ t → α (σ t)) (tr-o d e y nd ne)
+
+  ψ-e : ψ e ≡ α (σ d)
+  ψ-e = cong (λ t → α (σ t)) (tr-j d e e ed refl)
+
+  ψ-d : ψ d ≡ α (σ e)
+  ψ-d = cong (λ t → α (σ t)) (tr-i d e d refl)
+
+  -- sc ψ e d
+  scψ-d-hit : α (σ e) ≡ e → sc ψ e d ≡ α (σ d)
+  scψ-d-hit p = trans (sc-hit ψ e d de (trans ψ-d p)) ψ-e
+
+  scψ-d-miss : (α (σ e) ≡ e → ⊥) → sc ψ e d ≡ α (σ e)
+  scψ-d-miss p = trans (sc-miss ψ e d de (λ q → p (trans (sym ψ-d) q))) ψ-d
+
+  main-d : tr d e (α (sc (sc σ d) e d)) ≡ sc (sc ψ e) d d
+  main-d = trans (cong (λ t → tr d e (α t)) (trans (sc-miss (sc σ d) e d de (λ q → de (trans (sym (sc-x σ d)) q))) (sc-x σ d)))
+             (trans (cong (tr d e) αd) (trans (tr-j d e e ed refl) (sym (sc-x (sc ψ e) d))))
+
+  main-e : tr d e (α (sc (sc σ d) e e)) ≡ sc (sc ψ e) d e
+  main-e = trans (cong (λ t → tr d e (α t)) (sc-x (sc σ d) e))
+             (trans (cong (tr d e) αe) (trans (tr-i d e d refl)
+               (sym (trans (sc-miss (sc ψ e) d e ed (λ q → ed (trans (sym (sc-x ψ e)) q))) (sc-x ψ e)))))
+
+  -- y outside {d, e}, split on σ y
+  Goal : Fin n → Set
+  Goal y = tr d e (α (sc (sc σ d) e y)) ≡ sc (sc ψ e) d y
+
+  ψ-ne : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → (σ y ≡ d → ⊥) → ψ y ≡ e → ⊥
+  ψ-ne y nd ne np r = np (α-e (σ y) (trans (sym (ψ-o y nd ne)) r))
+
+  K3 : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → (σ y ≡ d → ⊥) → (σ y ≡ e → ⊥) → Goal y
+  K3 y nd ne np nq = trans (cong (λ t → tr d e (α t)) lhs) (trans (Tα (σ y) np nq) (sym rhs))
+    where
+      s1 : sc σ d y ≡ σ y
+      s1 = sc-miss σ d y nd np
+      lhs : sc (sc σ d) e y ≡ σ y
+      lhs = trans (sc-miss (sc σ d) e y ne (λ q → nq (trans (sym s1) q))) s1
+      s2 : sc ψ e y ≡ α (σ y)
+      s2 = trans (sc-miss ψ e y ne (ψ-ne y nd ne np)) (ψ-o y nd ne)
+      rhs : sc (sc ψ e) d y ≡ α (σ y)
+      rhs = trans (sc-miss (sc ψ e) d y nd (λ q → nq (α-d (σ y) (trans (sym s2) q)))) s2
+
+  K1 : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → σ y ≡ d → Dec (σ d ≡ e) → Goal y
+  K1 y nd ne p (yes q) = trans (cong (λ t → tr d e (α t)) lhs) (trans (Tα (σ e) nσd nσe) (sym rhs))
+    where
+      s1 : sc σ d y ≡ e
+      s1 = trans (sc-hit σ d y nd p) q
+      nσe0 : σ e ≡ d → ⊥
+      nσe0 r = ne (inj (trans p (sym r)))
+      lhs : sc (sc σ d) e y ≡ σ e
+      lhs = trans (sc-hit (sc σ d) e y ne s1) (sc-miss σ d e ed nσe0)
+      nσd : σ e ≡ d → ⊥
+      nσd = nσe0
+      nσe : σ e ≡ e → ⊥
+      nσe r = de (inj (trans q (sym r)))
+      ψy : ψ y ≡ e
+      ψy = trans (ψ-o y nd ne) (trans (cong α p) αd)
+      t1 : sc ψ e y ≡ d
+      t1 = trans (sc-hit ψ e y ne ψy) (trans ψ-e (trans (cong (λ t → α t) q) αe))
+      nψd : α (σ e) ≡ e → ⊥
+      nψd r = nσe0 (α-e (σ e) r)
+      rhs : sc (sc ψ e) d y ≡ α (σ e)
+      rhs = trans (sc-hit (sc ψ e) d y nd t1) (scψ-d-miss nψd)
+  K1 y nd ne p (no q) = trans (cong (λ t → tr d e (α t)) lhs) (trans (Tα (σ d) nσd q) (sym rhs))
+    where
+      s1 : sc σ d y ≡ σ d
+      s1 = sc-hit σ d y nd p
+      lhs : sc (sc σ d) e y ≡ σ d
+      lhs = trans (sc-miss (sc σ d) e y ne (λ r → q (trans (sym s1) r))) s1
+      nσd : σ d ≡ d → ⊥
+      nσd r = nd (inj (trans p (sym r)))
+      ψy : ψ y ≡ e
+      ψy = trans (ψ-o y nd ne) (trans (cong α p) αd)
+      t1 : sc ψ e y ≡ α (σ d)
+      t1 = trans (sc-hit ψ e y ne ψy) ψ-e
+      rhs : sc (sc ψ e) d y ≡ α (σ d)
+      rhs = trans (sc-miss (sc ψ e) d y nd (λ r → q (α-d (σ d) (trans (sym t1) r)))) t1
+
+  K2 : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → (σ y ≡ d → ⊥) → σ y ≡ e → Dec (σ e ≡ d) → Goal y
+  K2 y nd ne np q r' = go r'
+    where
+      s1 : sc σ d y ≡ e
+      s1 = trans (sc-miss σ d y nd np) q
+      lhs0 : sc (sc σ d) e y ≡ sc σ d e
+      lhs0 = sc-hit (sc σ d) e y ne s1
+      ψy : ψ y ≡ d
+      ψy = trans (ψ-o y nd ne) (trans (cong α q) αe)
+      t1 : sc ψ e y ≡ d
+      t1 = trans (sc-miss ψ e y ne (λ z → de (trans (sym ψy) z))) ψy
+      rhs0 : sc (sc ψ e) d y ≡ sc ψ e d
+      rhs0 = sc-hit (sc ψ e) d y nd t1
+      go : Dec (σ e ≡ d) → Goal y
+      go (yes r) = trans (cong (λ t → tr d e (α t)) (trans lhs0 (sc-hit σ d e ed r)))
+                     (trans (Tα (σ d) (λ z → ed (inj (trans r (sym z)))) (λ z → nd (sym (inj (trans z (sym q))))))
+                       (sym (trans rhs0 (scψ-d-hit (trans (cong α r) αd)))))
+      go (no r) = trans (cong (λ t → tr d e (α t)) (trans lhs0 (sc-miss σ d e ed r)))
+                    (trans (Tα (σ e) r (λ z → ne (inj (trans q (sym z)))))
+                      (sym (trans rhs0 (scψ-d-miss (λ z → r (α-e (σ e) z))))))
+
+  main-o : ∀ y → (y ≡ d → ⊥) → (y ≡ e → ⊥) → Goal y
+  main-o y nd ne with tc d e (σ y)
+  ... | at-i p = K1 y nd ne p (FP._≟_ (σ d) e)
+  ... | at-j np q = K2 y nd ne np q (FP._≟_ (σ e) d)
+  ... | other np nq = K3 y nd ne np nq
+
+  main : ∀ y → tr d e (α (sc (sc σ d) e y)) ≡ sc (sc ψ e) d y
+  main y with tc d e y
+  ... | at-i p = subst (λ t → tr d e (α (sc (sc σ d) e t)) ≡ sc (sc ψ e) d t) (sym p) main-d
+  ... | at-j ny p = subst (λ t → tr d e (α (sc (sc σ d) e t)) ≡ sc (sc ψ e) d t) (sym p) main-e
+  ... | other ny ne = main-o y ny ne
