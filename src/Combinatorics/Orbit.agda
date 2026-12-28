@@ -51,3 +51,34 @@ periodic {n} {π} inj x with FP.pigeonhole (ℕP.n<1+n n) (λ t → iter (toℕ 
            (trans (cong (λ m → iter m π x) (sym jd)) (sym e))
     period : iter (suc d) π x ≡ x
     period = iter-inj inj (toℕ i) e'
+
+-- Iterates beyond the period repeat: if πᵖ x = x then π^(p + k) x = πᵏ x.
+iter-period : {π : Fin n → Fin n} {x : Fin n} {p : ℕ} → iter p π x ≡ x → ∀ k → iter (p + k) π x ≡ iter k π x
+iter-period {π = π} {x} {p} h k = trans (iter-+ p k π x) (trans comm (cong (iter k π) h))
+  where
+    comm : iter p π (iter k π x) ≡ iter k π (iter p π x)
+    comm = trans (sym (iter-+ p k π x)) (trans (cong (λ m → iter m π x) (ℕP.+-comm p k)) (iter-+ k p π x))
+
+le-gap : ∀ a k → a ≤ k → ∃ λ m → k ≡ a + m
+le-gap zero    k       _        = k , refl
+le-gap (suc a) (suc k) (s≤s h) with le-gap a k h
+... | m , e = m , cong suc e
+
+-- Every iterate of x is one of the first n iterates.
+iter-reduce : {π : Fin n → Fin n} → Injective _≡_ _≡_ π → ∀ x k → ∃ λ r → r < n × iter k π x ≡ iter r π x
+iter-reduce {n} {π} inj x k0 with periodic inj x
+... | d , le , per = <-rec _ step k0
+  where
+    open import Data.Nat.Induction using (<-rec)
+    open import Data.Nat.Properties using (_≤?_)
+    open import Relation.Nullary using (yes; no)
+    P : ℕ → Set
+    P k = ∃ λ r → r < n × iter k π x ≡ iter r π x
+    subst-< : ∀ {k m} → k ≡ suc d + m → m < k
+    subst-< e' = ℕP.≤-trans (s≤s (ℕP.m≤n+m _ d)) (ℕP.≤-reflexive (sym e'))
+    step : ∀ k → (∀ {j} → j < k → P j) → P k
+    step k ih with suc d ≤? k
+    ... | no ¬le = k , ℕP.<-≤-trans (ℕP.≰⇒> ¬le) le , refl
+    ... | yes ge with le-gap (suc d) k ge
+    ...   | m , e with ih {m} (subst-< e)
+    ...     | r , lt , eq = r , lt , trans (trans (cong (λ t → iter t π x) e) (iter-period {π = π} {x} {suc d} per m)) eq
