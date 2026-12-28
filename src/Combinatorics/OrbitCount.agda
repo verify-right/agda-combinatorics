@@ -87,17 +87,22 @@ at-most-one-bool true  false true  _ h _ = ⊥-elim (h refl refl)
 at-most-one-bool false true  true  _ _ h = ⊥-elim (h refl refl)
 
 -- At most one of x, πx, π²x is least in its orbit, when π has no orbit of size 1 or 2.
+at-most-one-at : {π : Fin n → Fin n} → Injective _≡_ _≡_ π → ∀ x →
+                 (π x ≡ x → ⊥) → (π (π x) ≡ x → ⊥) →
+                 bit (leastB π x) + bit (leastB π (π x)) + bit (leastB π (π (π x))) ≤ 1
+at-most-one-at {π = π} inj x n1 n2 = at-most-one-bool _ _ _ ab ac bc
+  where
+    ab : leastB π x ≡ true → leastB π (π x) ≡ true → ⊥
+    ab hx hy = n1 (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π x) hy) 1 refl))
+    ac : leastB π x ≡ true → leastB π (π (π x)) ≡ true → ⊥
+    ac hx hz = n2 (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π (π x)) hz) 2 refl))
+    bc : leastB π (π x) ≡ true → leastB π (π (π x)) ≡ true → ⊥
+    bc hy hz = n1 (sym (inj (least-unique inj (leastB-sound inj (π x) hy) (leastB-sound inj (π (π x)) hz) 1 refl)))
+
 at-most-one : {π : Fin n → Fin n} → Injective _≡_ _≡_ π →
               (∀ x → π x ≡ x → ⊥) → (∀ x → π (π x) ≡ x → ⊥) → ∀ x →
               bit (leastB π x) + bit (leastB π (π x)) + bit (leastB π (π (π x))) ≤ 1
-at-most-one {π = π} inj n1 n2 x = at-most-one-bool _ _ _ ab ac bc
-  where
-    ab : leastB π x ≡ true → leastB π (π x) ≡ true → ⊥
-    ab hx hy = n1 x (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π x) hy) 1 refl))
-    ac : leastB π x ≡ true → leastB π (π (π x)) ≡ true → ⊥
-    ac hx hz = n2 x (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π (π x)) hz) 2 refl))
-    bc : leastB π (π x) ≡ true → leastB π (π (π x)) ≡ true → ⊥
-    bc hy hz = n1 x (sym (inj (least-unique inj (leastB-sound inj (π x) hy) (leastB-sound inj (π (π x)) hz) 1 refl)))
+at-most-one inj n1 n2 x = at-most-one-at inj x (n1 x) (n2 x)
 
 -- Counting.
 module Count where
