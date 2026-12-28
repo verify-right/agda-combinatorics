@@ -34,3 +34,13 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 |---|---|---|
 | [`Combinatorics.IndependentDraws`](../src/Combinatorics/IndependentDraws.agda) | K independent draws with weights in a commutative semiring, each accepted or rejected: total mass (`total-mass`), probability of no acceptance q^K (`failure`), and mass of the first accepted value (`first-hit`). For total weight 1 the factor is a geometric sum (`G-one`). |  |
 | [`Combinatorics.AdaptiveDraws`](../src/Combinatorics/AdaptiveDraws.agda) | Retry loops whose sampling law and rejection test depend on the history, over an ordered commutative semiring. `conservation`: if every step law has mass 1, output mass plus failure mass is 1. If every step rejects with mass at most β (nonnegative weights), then `fail-bound` gives β^K and `used-bound` bounds the expected number of draws. History-independent draws give exact laws (`used-exact`, `law-exact`). |  |
+
+## Permutations, orbits and maps
+
+| Module | Result | Origin |
+|---|---|---|
+| [`Combinatorics.Orbit`](../src/Combinatorics/Orbit.agda) | Orbits of an injective map on `Fin n`: `periodic` (every point returns within n steps, by pigeonhole), `iter-reduce` (every iterate is one of the first n), `least-unique` (an orbit has at most one least element). | Standard (Stanley, EC1 §1.3) |
+| [`Combinatorics.OrbitRep`](../src/Combinatorics/OrbitRep.agda) | `orbit-rep`: every orbit has a least element, so the least element is a canonical representative. | Compare `Arithmetic.CycleDecomposition` |
+| [`Combinatorics.OrbitCount`](../src/Combinatorics/OrbitCount.agda) | `cycles` counts least points; `three-cycles≤`: a permutation without orbits of size 1 or 2 has 3·cycles ≤ n. | |
+| [`Combinatorics.RotationSystem`](../src/Combinatorics/RotationSystem.agda), [`Combinatorics.RotationMap`](../src/Combinatorics/RotationMap.agda) | Maps as pairs of permutations of darts. `edge-bound`: V + F + 2γ = E + 2 and 3F ≤ 2E give E + 6 ≤ 3(V + 2γ); `pair-bound-map`: 2E ≤ 12(V + γ) for a simple map. The Euler relation defines γ. | Mohar–Thomassen, Graphs on Surfaces §3.2 |
+| [`Combinatorics.GeometricDecay`](../src/Combinatorics/GeometricDecay.agda) | `geometric-decay`: 96 c(i+1) ≤ 95 c(i) + D gives 96ⁱ c(i) + 95ⁱ D ≤ 95ⁱ c(0) + 96ⁱ D. `decay-final`: if c(0) ≤ 2ᵍ·V4, then c(96g) ≤ V4 + D (uses 2·95⁹⁶ ≤ 96⁹⁶). | Iteration step of the planar separator bound (Czygrinow–Hańćkowiak–Wawrzyniak 2008) |
