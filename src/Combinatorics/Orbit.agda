@@ -8,14 +8,14 @@
 -- Reference: standard; see e.g. Stanley, Enumerative Combinatorics vol. 1, §1.3 (cycle structure of a permutation).
 module Combinatorics.Orbit where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _+_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties as ℕP
 open import Data.Fin.Base using (Fin; toℕ; fromℕ<; inject₁)
 import Data.Fin.Properties as FP
 open import Data.Product.Base using (∃; _×_; _,_)
 open import Function.Base using (_∘_; id)
 open import Function.Definitions using (Injective)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
 
 private variable n : ℕ
 
@@ -82,3 +82,27 @@ iter-reduce {n} {π} inj x k0 with periodic inj x
     ... | yes ge with le-gap (suc d) k ge
     ...   | m , e with ih {m} (subst-< e)
     ...     | r , lt , eq = r , lt , trans (trans (cong (λ t → iter t π x) e) (iter-period {π = π} {x} {suc d} per m)) eq
+
+-- Representatives. x is least in its orbit when toℕ x ≤ toℕ (πᵏ x) for every k.
+Least : (Fin n → Fin n) → Fin n → Set
+Least π x = ∀ k → toℕ x ≤ toℕ (iter k π x)
+
+-- A periodic point returns to itself after every multiple of its period.
+iter-mult : {π : Fin n → Fin n} {x : Fin n} {p : ℕ} → iter p π x ≡ x → ∀ k → iter (k ℕ.* p) π x ≡ x
+iter-mult {π = π} {x} {p} h zero    = refl
+iter-mult {π = π} {x} {p} h (suc k) = trans (iter-period {π = π} {x} {p} h (k ℕ.* p)) (iter-mult h k)
+
+-- Two least points of one orbit coincide.
+least-unique : {π : Fin n → Fin n} → Injective _≡_ _≡_ π → ∀ {x y} → Least π x → Least π y →
+               ∀ k → iter k π x ≡ y → x ≡ y
+least-unique {n} {π} inj {x} {y} lx ly k e with periodic inj x
+... | d , _ , per with le-gap k (k ℕ.* suc d) (ℕP.m≤m*n k (suc d))
+... | j , kj = FP.toℕ-injective (ℕP.≤-antisym (subst (toℕ x ≤_) (cong toℕ e) (lx k)) (ly' j))
+  where
+    xy : iter j π y ≡ x
+    xy = trans (cong (iter j π) (sym e))
+           (trans (sym (iter-+ j k π x))
+             (trans (cong (λ m → iter m π x) (trans (ℕP.+-comm j k) (sym kj)))
+                    (iter-mult per k)))
+    ly' : ∀ j → toℕ y ≤ toℕ x
+    ly' _ = subst (toℕ y ≤_) (cong toℕ xy) (ly j)
