@@ -13,6 +13,7 @@ open import Data.Nat.Base using (zero; suc; _+_; _*_; _∸_; _≤_; _<_; z≤n; 
 open import Data.Nat.Properties as ℕP using (<-irrefl; <-trans; <-≤-trans; ≤-<-trans; <⇒≤; _≟_; _<?_; ∸-monoʳ-<; m+[n∸m]≡n; +-monoˡ-≤)
 open import Data.Fin.Base using (Fin; toℕ)
 open import Data.Fin.Properties using (toℕ<n; any?; toℕ-injective)
+import Data.Fin.Properties
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; ∃-syntax)
@@ -92,3 +93,125 @@ module Order (s : ℕ) where
     where via : (y ≡ m ⊎ Prec s m y) → Prec s x y
           via (inj₁ refl) = p
           via (inj₂ q) = trans' p q
+
+module Build (G : ℕ) (vc : N → ℕ) (e : Mat) (s : ℕ) where
+  open Order s
+
+  Hv : N → N → Set
+  Hv = Heavy G vc e
+
+  -- The rule at a name n, with the choices of the later names only.
+  record Core (n : N) (f : N → N) : Set where
+    field
+      mem'  : f n ≡ n ⊎ (Prec s n (f n) × f (f n) ≡ f n × Hv n (f n))
+      last' : ∀ m → Prec s n m → f m ≡ m → Hv n m → Prec s (f n) m → ⊥
+
+  Inv : ℕ → (N → N) → Set
+  Inv k f = ∀ n → rank n < k → Core n f
+
+  -- The last name among n and the later heavy neighbours that stay.
+  record Pick (n : N) (f : N → N) (y : N) : Set where
+    field
+      mem'  : y ≡ n ⊎ (Prec s n y × f y ≡ y × Hv n y)
+      last' : ∀ m → Prec s n m → f m ≡ m → Hv n m → Prec s y m → ⊥
+
+  pick : ∀ n f → ∃[ y ] Pick n f y
+  pick n f with max-exists Q dec (suc (rank n)) n (ℕP.n<1+n _) (inj₁ refl)
+    where
+      Q : N → Set
+      Q m = m ≡ n ⊎ (Prec s n m × f m ≡ m × Hv n m)
+      dec : ∀ m → Dec (Q m)
+      dec m = (m Data.Fin.Properties.≟ n) ⊎? (prec-dec n m ×? ((f m Data.Fin.Properties.≟ m) ×? (mass G vc e n ℕP.<? 48 * G * e n m)))
+  ... | y , qy , rel , mx = y , record { mem' = qy ; last' = λ m p fm hm q → mx m (inj₂ (p , fm , hm)) q }
+
+  -- One more name is processed: the rank k joins the names that satisfy the rule.
+  step : ∀ k f → Inv k f → ∃[ f' ] Inv (suc k) f'
+  step k f inv = f' , inv'
+    where
+      f' : N → N
+      f' n with rank n ℕP.≟ k
+      ... | yes _ = proj₁ (pick n f)
+      ... | no _ = f n
+
+      f'-lt : ∀ n → rank n < k → f' n ≡ f n
+      f'-lt n lt with rank n ℕP.≟ k
+      ... | yes p = ⊥-elim (<-irrefl p lt)
+      ... | no _ = refl
+
+      f'-eq : ∀ n → rank n ≡ k → f' n ≡ proj₁ (pick n f)
+      f'-eq n h with rank n ℕP.≟ k
+      ... | yes _ = refl
+      ... | no ¬h = ⊥-elim (¬h h)
+
+      old : ∀ n → rank n < k → Core n f' 
+      old n lt = record { mem' = mem1 ; last' = last1 }
+        where
+          C = inv n lt
+          eqn : f' n ≡ f n
+          eqn = f'-lt n lt
+          mem1 : f' n ≡ n ⊎ (Prec s n (f' n) × f' (f' n) ≡ f' n × Hv n (f' n))
+          mem1 with Core.mem' C
+          ... | inj₁ p = inj₁ (trans eqn p)
+          ... | inj₂ (pr , ff , hv) =
+                inj₂ (subst (Prec s n) (sym eqn) pr
+                     , trans (cong f' eqn) (trans (f'-lt (f n) (<-trans (rank-prec pr) lt)) (trans ff (sym eqn)))
+                     , subst (Hv n) (sym eqn) hv)
+          last1 : ∀ m → Prec s n m → f' m ≡ m → Hv n m → Prec s (f' n) m → ⊥
+          last1 m p fm hm q = Core.last' C m p (trans (sym (f'-lt m r)) fm) hm (subst (λ x → Prec s x m) eqn q)
+            where r = <-trans (rank-prec p) lt
+
+      new : ∀ n → rank n ≡ k → Core n f'
+      new n h = record { mem' = mem1 ; last' = last1 }
+        where
+          y = proj₁ (pick n f)
+          P = proj₂ (pick n f)
+          eqn : f' n ≡ y
+          eqn = f'-eq n h
+          mem1 : f' n ≡ n ⊎ (Prec s n (f' n) × f' (f' n) ≡ f' n × Hv n (f' n))
+          mem1 with Pick.mem' P
+          ... | inj₁ p = inj₁ (trans eqn p)
+          ... | inj₂ (pr , fy , hv) =
+                inj₂ (subst (Prec s n) (sym eqn) pr
+                     , trans (cong f' eqn) (trans (f'-lt y (subst (rank y <_) h (rank-prec pr))) (trans fy (sym eqn)))
+                     , subst (Hv n) (sym eqn) hv)
+          last1 : ∀ m → Prec s n m → f' m ≡ m → Hv n m → Prec s (f' n) m → ⊥
+          last1 m p fm hm q = Pick.last' P m p (trans (sym (f'-lt m r)) fm) hm (subst (λ x → Prec s x m) eqn q)
+            where r = subst (rank m <_) h (rank-prec p)
+
+      inv' : Inv (suc k) f'
+      inv' n lt with ℕP.m≤n⇒m<n∨m≡n (ℕP.≤-pred lt)
+      ... | inj₁ lt' = old n lt'
+      ... | inj₂ h = new n h
+
+  build : ∀ k → ∃[ f ] Inv k f
+  build zero = (λ n → n) , λ n ()
+  build (suc k) = step k (proj₁ (build k)) (proj₂ (build k))
+
+  -- The joining rule of the stage s exists.
+  exists-rule : ∃[ next ] Rule G vc e s next
+  exists-rule = f , record { mem = mem1 ; last = last1 }
+    where
+      f = proj₁ (build nN)
+      C : ∀ n → Core n f
+      C n = proj₂ (build nN) n (rank-lt n)
+
+      mem1 : ∀ n → f n ≡ n ⊎ (f (f n) ≡ f n × Hv n (f n))
+      mem1 n with Core.mem' (C n)
+      ... | inj₁ p = inj₁ p
+      ... | inj₂ (_ , ff , hv) = inj₂ (ff , hv)
+
+      -- The choice of n is n itself or comes later.
+      self : ∀ n → Prec s (f n) n → ⊥
+      self n q with Core.mem' (C n)
+      ... | inj₁ p = irrefl (subst (λ x → Prec s x n) p q)
+      ... | inj₂ (pr , _) = asym pr q
+
+      last1 : ∀ n m → (m ≡ n ⊎ (f m ≡ m × Hv n m)) → Prec s (f n) m → ⊥
+      last1 n m (inj₁ refl) q = self n q
+      last1 n m (inj₂ (fm , hm)) q with Stage.eq-dec nN m n
+      ... | inj₁ refl = self n q
+      ... | inj₂ ne with total ne
+      ...   | inj₂ pnm = Core.last' (C n) m pnm fm hm q
+      ...   | inj₁ pmn with Core.mem' (C n)
+      ...     | inj₁ p = asym pmn (subst (λ x → Prec s x m) p q)
+      ...     | inj₂ (pr , _) = asym pmn (trans' pr q)
