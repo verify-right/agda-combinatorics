@@ -10,12 +10,14 @@
 --   * `vertices-delete`: the padded vertex count grows by 2 (the two deleted darts); the real count is unchanged.
 --   * `faces-delete-split`: if d and e lie on one face, the padded face count is F + 3, so the real count is F + 1.
 --   * `faces-delete-merge`: otherwise the padded face count is F + 1, so the real count is F − 1.
--- Together with V + F + 2γ ≥ E + 2 this shows that deleting an edge does not increase the genus bound.
+-- `FaceDelete.main`: the face permutation after deletion equals (tr d e ∘ α) ∘ σ', with σ' the deleted rotation.
+-- `delete-euler`: E + 2 ≤ V + F + 2γ implies (E − 1) + 2 ≤ (V' − 2) + (F' − 2) + 2γ, so deleting an edge keeps
+-- the Euler inequality for the same γ. The inequality, not equality, covers disconnected results.
 --
 -- Reference: Mohar, Thomassen, Graphs on Surfaces, §3.2 (deleting an edge changes the number of faces by ±1).
 module Combinatorics.DartDeletion where
 
-open import Data.Nat.Base using (ℕ; _+_)
+open import Data.Nat.Base using (ℕ; _+_; _≤_; _*_)
 open import Data.Empty using (⊥)
 import Data.Nat.Properties as ℕP
 open import Data.Fin.Base using (Fin)
@@ -221,3 +223,59 @@ module FaceDelete (σ α : Fin n → Fin n) (inj : Injective _≡_ _≡_ σ) (in
   ... | at-i p = subst (λ t → tr d e (α (sc (sc σ d) e t)) ≡ sc (sc ψ e) d t) (sym p) main-d
   ... | at-j ny p = subst (λ t → tr d e (α (sc (sc σ d) e t)) ≡ sc (sc ψ e) d t) (sym p) main-e
   ... | other ny ne = main-o y ny ne
+
+------------------------------------------------------------------------
+-- Deleting an edge keeps the Euler inequality for the same γ.
+--
+-- Counts are padded: the two deleted darts are fixed points of σ' and φ', hence two extra vertices and two
+-- extra faces. With E edges before and E − 1 after, `E + 2 ≤ V + F + 2γ` becomes `(E − 1) + 2 ≤ (V' − 2) + (F' − 2) + 2γ`.
+
+open import Data.Nat.Tactic.RingSolver using (solve-∀)
+
+private
+  eq1 : ∀ E → E + 5 ≡ (E + 2) + 3
+  eq1 = solve-∀
+  eq2 : ∀ a b γ → (a + b + 2 * γ) + 3 ≡ (a + (b + 1) + 2 * γ) + 2
+  eq2 = solve-∀
+  eq3 : ∀ a f γ → (a + f + 2 * γ) + 2 ≡ (a + 2) + f + 2 * γ
+  eq3 = solve-∀
+
+  -- F' ≥ F + 1 for the padded face counts, and V' = V + 2.
+  arith : ∀ E a b f γ → E + 2 ≤ a + b + 2 * γ → b + 1 ≤ f → E + 5 ≤ (a + 2) + f + 2 * γ
+  arith E a b f γ h g =
+    ℕP.≤-trans (ℕP.≤-reflexive (eq1 E))
+      (ℕP.≤-trans (ℕP.+-monoˡ-≤ 3 h)
+        (ℕP.≤-trans (ℕP.≤-reflexive (eq2 a b γ))
+          (ℕP.≤-trans (ℕP.+-monoˡ-≤ 2 (ℕP.+-monoˡ-≤ (2 * γ) (ℕP.+-monoʳ-≤ a g)))
+            (ℕP.≤-reflexive (eq3 a f γ)))))
+
+open import Relation.Nullary using (Dec; yes; no)
+open import Data.Nat.Base using (s≤s; z≤n)
+
+delete-euler : (σ α : Fin n → Fin n) → Injective _≡_ _≡_ σ → (inv : ∀ x → α (α x) ≡ x) →
+               (d e : Fin n) (de : d ≡ e → ⊥) (αd : α d ≡ e) (γ E : ℕ) →
+               (σ d ≡ d → ⊥) → (sc σ d e ≡ e → ⊥) →
+               (sc (λ y → α (σ (tr d e y))) e d ≡ d → ⊥) →
+               E + 2 ≤ cycles σ + cycles (λ y → α (σ y)) + 2 * γ →
+               E + 5 ≤ cycles (sc (sc σ d) e) + cycles (λ y → tr d e (α (sc (sc σ d) e y))) + 2 * γ
+delete-euler σ α inj inv d e de αd γ E n1 n2 n3 h =
+  subst (λ c → E + 5 ≤ c + cycles (λ y → tr d e (α (sc (sc σ d) e y))) + 2 * γ) (sym (vertices-delete σ inj d e n1 n2))
+    (subst (λ c → E + 5 ≤ (cycles σ + 2) + c + 2 * γ) (sym (cycles-cong (FaceDelete.main σ α inj inv d e de αd)))
+      (arith E (cycles σ) (cycles φ) _ γ h faces))
+  where
+    φ : _ → _
+    φ y = α (σ y)
+    ainj : Injective _≡_ _≡_ α
+    ainj p = trans (sym (inv _)) (trans (cong α p) (inv _))
+    φinj : Injective _≡_ _≡_ φ
+    φinj p = inj (ainj p)
+    nfe : φ d ≡ e → ⊥
+    nfe p = n1 (FaceDelete.α-e σ α inj inv d e de αd (σ d) p)
+    faces : cycles φ + 1 ≤ cycles (face-delete φ d e)
+    faces = go (reach? φinj e d)
+      where
+        go : Dec (Reach φ d e) → cycles φ + 1 ≤ cycles (face-delete φ d e)
+        go (yes r) = ℕP.≤-trans (ℕP.+-monoʳ-≤ (cycles φ) (s≤s z≤n))
+                       (ℕP.≤-reflexive (sym (faces-delete-split φ φinj d e de r nfe n3)))
+        go (no nr) = ℕP.≤-reflexive (sym (ℕP.+-cancelʳ-≡ 1 _ _
+                       (trans (faces-delete-merge φ φinj d e de nr nfe n3) (sym (ℕP.+-assoc (cycles φ) 1 1)))))
