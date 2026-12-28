@@ -98,3 +98,56 @@ at-most-one {π = π} inj n1 n2 x = at-most-one-bool _ _ _ ab ac bc
     ac hx hz = n2 x (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π (π x)) hz) 2 refl))
     bc : leastB π (π x) ≡ true → leastB π (π (π x)) ≡ true → ⊥
     bc hy hz = n1 x (sym (inj (least-unique inj (leastB-sound inj (π x) hy) (leastB-sound inj (π (π x)) hz) 1 refl)))
+
+-- Counting.
+module Count where
+  open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid using (sum; sum-permute; ∑-distrib-+)
+  open import Data.Fin.Permutation using (Permutation; _⟨$⟩ʳ_; _⟨$⟩ˡ_)
+  import Data.Fin.Permutation as Perm
+  open import Data.Nat.Base using (_*_)
+  import Data.Nat.Solver as NS
+  open NS.+-*-Solver
+
+  cycles : (Fin n → Fin n) → ℕ
+  cycles {n} π = sum {n} (λ x → bit (leastB π x))
+
+  sum-≤ : ∀ {m} (f g : Fin m → ℕ) → (∀ i → f i ≤ g i) → sum {m} f ≤ sum {m} g
+  sum-≤ {zero}  f g h = z≤n
+  sum-≤ {suc m} f g h = ℕP.+-mono-≤ (h Data.Fin.Base.zero) (sum-≤ (λ i → f (Data.Fin.Base.suc i)) (λ i → g (Data.Fin.Base.suc i)) (λ i → h (Data.Fin.Base.suc i)))
+    where open import Data.Fin.Base using ()
+
+  sum-const1 : ∀ m → sum {m} (λ _ → 1) ≡ m
+  sum-const1 zero    = refl
+  sum-const1 (suc m) = cong suc (sum-const1 m)
+
+  -- Main count: a permutation without orbits of size 1 or 2 has 3 · cycles ≤ n.
+  three-cycles≤ : (p : Permutation n n) →
+                  (∀ x → p ⟨$⟩ʳ x ≡ x → ⊥) → (∀ x → p ⟨$⟩ʳ (p ⟨$⟩ʳ x) ≡ x → ⊥) →
+                  3 * cycles (p ⟨$⟩ʳ_) ≤ n
+  three-cycles≤ {n} p n1 n2 = ℕP.≤-trans (ℕP.≤-reflexive total) (ℕP.≤-trans bound (ℕP.≤-reflexive (sum-const1 n)))
+    where
+      f : Fin n → Fin n
+      f = p ⟨$⟩ʳ_
+      inj : Injective _≡_ _≡_ f
+      inj {x} {y} e = trans (sym (Perm.inverseˡ p)) (trans (cong (p ⟨$⟩ˡ_) e) (Perm.inverseˡ p))
+      A : Fin n → ℕ
+      A x = bit (leastB f x)
+      S : ℕ
+      S = sum {n} A
+      s1 : S ≡ sum {n} (λ x → A (f x))
+      s1 = sum-permute A p
+      s2 : sum {n} (λ x → A (f x)) ≡ sum {n} (λ x → A (f (f x)))
+      s2 = sum-permute (λ x → A (f x)) p
+      split : sum {n} (λ x → A x + A (f x) + A (f (f x))) ≡ S + sum {n} (λ x → A (f x)) + sum {n} (λ x → A (f (f x)))
+      split = trans (∑-distrib-+ (λ x → A x + A (f x)) (λ x → A (f (f x))))
+                    (cong (_+ sum {n} (λ x → A (f (f x)))) (∑-distrib-+ A (λ x → A (f x))))
+      total : 3 * S ≡ sum {n} (λ x → A x + A (f x) + A (f (f x)))
+      total = trans (solve 1 (λ s → con 3 :* s := s :+ s :+ s) refl S)
+                (trans (cong₂' s1 s2) (sym split))
+        where
+          cong₂' : S ≡ sum {n} (λ x → A (f x)) → sum {n} (λ x → A (f x)) ≡ sum {n} (λ x → A (f (f x))) →
+                   S + S + S ≡ S + sum {n} (λ x → A (f x)) + sum {n} (λ x → A (f (f x)))
+          cong₂' a b = trans (cong (λ t → t + S + S) refl)
+                         (trans (cong (λ t → S + t + S) a) (cong (λ t → S + sum {n} (λ x → A (f x)) + t) (trans a b)))
+      bound : sum {n} (λ x → A x + A (f x) + A (f (f x))) ≤ sum {n} (λ _ → 1)
+      bound = sum-≤ _ _ (at-most-one inj n1 n2)
