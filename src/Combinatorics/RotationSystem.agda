@@ -95,3 +95,24 @@ module EdgeBound where
         where
           sub2 : 3 * F ≤ 2 * E → (E + 6) + 3 * F ≤ 3 * E + 6
           sub2 h' = ℕP.≤-trans (ℕP.+-monoʳ-≤ (E + 6) h') (ℕP.≤-reflexive (solve 1 (λ e → (e :+ con 6) :+ con 2 :* e := con 3 :* e :+ con 6) refl E))
+
+-- Faces given by their lengths. If a map has F faces of lengths ℓ₁ … ℓ_F, each at least three, and its darts
+-- are the union of the faces, then 3F ≤ Σ ℓᵢ = 2E. This avoids counting orbits of φ: a map is presented by its
+-- face cycles, and the Euler relation is the definition of its genus.
+module FaceLengths where
+  open import Data.Vec.Base using (Vec; []; _∷_; sum)
+  open import Data.Vec.Relation.Unary.All using (All; []; _∷_)
+  open import Data.Nat.Base using (_*_)
+  import Data.Nat.Properties as ℕP
+  open import Relation.Binary.PropositionalEquality using (sym; subst)
+
+  three-F≤sum : ∀ {F} (ℓ : Vec ℕ F) → All (3 ≤_) ℓ → 3 * F ≤ sum ℓ
+  three-F≤sum []        []         = ℕP.≤-refl
+  three-F≤sum {suc F} (l ∷ ls) (h ∷ hs) =
+    subst (_≤ sum (l ∷ ls)) (sym (ℕP.*-suc 3 F)) (ℕP.+-mono-≤ h (three-F≤sum ls hs))
+
+  -- Edge bound for a map with prescribed face lengths.
+  edge-bound-faces : ∀ {F} (ℓ : Vec ℕ F) → All (3 ≤_) ℓ → ∀ V E γ →
+                     sum ℓ ≡ 2 * E → V + F + 2 * γ ≡ E + 2 → E + 6 ≤ 3 * (V + 2 * γ)
+  edge-bound-faces ℓ big V E γ tot eul =
+    EdgeBound.edge-bound V E _ γ eul (ℕP.≤-trans (three-F≤sum ℓ big) (ℕP.≤-reflexive tot))
