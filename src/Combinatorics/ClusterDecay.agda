@@ -203,3 +203,38 @@ module Stages (r : Run) (G γ : ℕ)
   cover : ∀ s → cutS s ≤ cnt (e s) (mov s) + cnt (e (suc s)) (mov (suc s)) + cnt (e s) (Kept s)
   cover s = subst (λ x → cutS s ≤ cnt (e s) (mov s) + x + cnt (e s) (Kept s)) (sym (push-cnt (nxt s) (e s) (mov (suc s))))
     (cnt-cover (e s) neb (mov s) (λ m n → mov (suc s) (nxt s m) (nxt s n)) (Kept s) (pc s))
+
+  -- Of two different clusters that stay, the later one is not joined by the earlier.
+  light : ∀ s m n → (m ≡ n → ⊥) → Stays s m ≡ true → Stays s n ≡ true →
+          48 * G * e s m n ≤ massS s m + massS (suc s) m
+  light s m n ne hm hn with prec-one s ne
+  ... | inj₁ p = ≤-trans (stay-light (rule s) p (eqb-true (proj₁ (∧-split hm))) (eqb-true (proj₁ (∧-split hn)))) (m≤m+n (massS s m) (massS (suc s) m))
+  ... | inj₂ p = ≤-trans (*-monoʳ-≤ (48 * G) (push-≥ (nxt s) (e s) sm sn))
+                   (≤-trans (stay-light (rule (suc s)) p (eqb-true (proj₂ (∧-split hm))) (eqb-true (proj₂ (∧-split hn))))
+                            (m≤n+m (massS (suc s) m) (massS s m)))
+    where sm = eqb-true (proj₁ (∧-split hm))
+          sn = eqb-true (proj₁ (∧-split hn))
+
+  -- Two stages shrink the cut: 96 G cut(s+2) ≤ 95 G cut(s) + 4 V + γ B, if the masses at the stages s and s+1
+  -- are at most B.
+  card-cut-add-two : ∀ s (B : ℕ) → (∀ n → massS s n ≤ B) → (∀ n → massS (suc s) n ≤ B) →
+                     96 * (G * cutS (suc (suc s))) ≤ 95 * (G * cutS s) + (4 * V + γ * B)
+  card-cut-add-two s B hB0 hB1 =
+    two-stage-arith G V γ B (cutS s) (cutS (suc s)) (cutS (suc (suc s))) (cnt (e s) (mov s)) (cnt (e (suc s)) (mov (suc s)))
+      (cnt (e s) (Kept s)) (ΣN w)
+      (shrinks s) (shrinks (suc s))
+      (cover s) sparse masses
+    where
+      w : N → ℕ
+      w n = massS s n + massS (suc s) n
+
+      sparse : 48 * G * cnt (e s) (Kept s) ≤ 12 * (ΣN w + γ * (B + B))
+      sparse = Adm.mul-le (adm s) (Stays s) w (B + B) (48 * G) (λ n → +-mono-≤ (hB0 n) (hB1 n)) (light s)
+
+      masses : ΣN w ≤ 2 * (4 * V + G * cutS s)
+      masses = begin
+        ΣN w                                   ≡⟨ Σ-+ (massS s) (massS (suc s)) ⟩
+        ΣN (massS s) + ΣN (massS (suc s))      ≡⟨ cong₂ _+_ (total s) (total (suc s)) ⟩
+        (4 * V + G * cutS s) + (4 * V + G * cutS (suc s)) ≤⟨ +-mono-≤ (≤-refl {4 * V + G * cutS s}) (+-mono-≤ (≤-refl {4 * V}) (*-monoʳ-≤ G (smaller s))) ⟩
+        (4 * V + G * cutS s) + (4 * V + G * cutS s)       ≡⟨ solve 1 (λ x → x :+ x := con 2 :* x) refl (4 * V + G * cutS s) ⟩
+        2 * (4 * V + G * cutS s) ∎
