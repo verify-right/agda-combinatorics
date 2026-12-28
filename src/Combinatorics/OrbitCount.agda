@@ -17,7 +17,7 @@ open import Data.Fin.Base using (Fin; toℕ)
 import Data.Fin.Properties as FP
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Function.Definitions using (Injective)
 open import Relation.Nullary.Decidable using (does; yes; no)
@@ -71,3 +71,30 @@ leastB-sound {n} {π} inj x h k with iter-reduce inj x k
 
 leastB-complete : {π : Fin n → Fin n} → ∀ x → Least π x → leastB π x ≡ true
 leastB-complete {n} {π} x l = upTo-complete π x n (λ r _ → l r)
+
+bit : Bool → ℕ
+bit true  = 1
+bit false = 0
+
+at-most-one-bool : ∀ a b c → (a ≡ true → b ≡ true → ⊥) → (a ≡ true → c ≡ true → ⊥) → (b ≡ true → c ≡ true → ⊥) →
+                   bit a + bit b + bit c ≤ 1
+at-most-one-bool false false false _ _ _ = z≤n
+at-most-one-bool false false true  _ _ _ = s≤s z≤n
+at-most-one-bool false true  false _ _ _ = s≤s z≤n
+at-most-one-bool true  false false _ _ _ = s≤s z≤n
+at-most-one-bool true  true  _     h _ _ = ⊥-elim (h refl refl)
+at-most-one-bool true  false true  _ h _ = ⊥-elim (h refl refl)
+at-most-one-bool false true  true  _ _ h = ⊥-elim (h refl refl)
+
+-- At most one of x, πx, π²x is least in its orbit, when π has no orbit of size 1 or 2.
+at-most-one : {π : Fin n → Fin n} → Injective _≡_ _≡_ π →
+              (∀ x → π x ≡ x → ⊥) → (∀ x → π (π x) ≡ x → ⊥) → ∀ x →
+              bit (leastB π x) + bit (leastB π (π x)) + bit (leastB π (π (π x))) ≤ 1
+at-most-one {π = π} inj n1 n2 x = at-most-one-bool _ _ _ ab ac bc
+  where
+    ab : leastB π x ≡ true → leastB π (π x) ≡ true → ⊥
+    ab hx hy = n1 x (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π x) hy) 1 refl))
+    ac : leastB π x ≡ true → leastB π (π (π x)) ≡ true → ⊥
+    ac hx hz = n2 x (sym (least-unique inj (leastB-sound inj x hx) (leastB-sound inj (π (π x)) hz) 2 refl))
+    bc : leastB π (π x) ≡ true → leastB π (π (π x)) ≡ true → ⊥
+    bc hy hz = n1 x (sym (inj (least-unique inj (leastB-sound inj (π x) hy) (leastB-sound inj (π (π x)) hz) 1 refl)))
