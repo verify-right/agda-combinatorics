@@ -1,0 +1,72 @@
+{-# OPTIONS --safe --without-K #-}
+-- Rotation systems (combinatorial maps) and their Euler characteristic.
+--
+-- A rotation system on n darts is a pair of permutations (σ, α) of Fin n, where α is a fixed-point-free
+-- involution (it pairs the two darts of an edge) and σ rotates the darts around a vertex. The faces are the
+-- orbits of φ = σ ∘ α. The number of cycles of a permutation π is the number of darts x that are least in
+-- their orbit, that is toℕ x ≤ toℕ (πᵏ x) for all k < n. This is decidable and needs no quotient types.
+--
+-- Euler characteristic: χ = V − E + F with V = cycles σ, E = n / 2 and F = cycles φ. It is stated as
+-- V + F = E + χ in ℕ where subtraction is avoided. A connected map of genus g has χ = 2 − 2g.
+--
+-- Reference: Mohar, Thomassen, Graphs on Surfaces, Johns Hopkins 2001, §3.1 and §3.2;
+-- Lando, Zvonkin, Graphs on Surfaces and Their Applications, Springer 2004, §1.3.
+module Combinatorics.RotationSystem where
+
+open import Data.Nat.Base using (ℕ; zero; suc; _≤_; _+_)
+open import Data.Nat.Properties using (_≤?_)
+open import Data.Fin.Base using (Fin; toℕ)
+open import Data.Vec.Base using (Vec; allFin; foldr)
+open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Relation.Nullary.Decidable using (does)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Function.Base using (_∘_; id)
+
+private variable n : ℕ
+
+iter : {A : Set} → ℕ → (A → A) → A → A
+iter zero    f = id
+iter (suc k) f = f ∘ iter k f
+
+-- x is least in its π-orbit, tested on the first n iterates.
+least : (π : Fin n → Fin n) → Fin n → Bool
+least {n} π x = go n
+  where
+    go : ℕ → Bool
+    go zero    = true
+    go (suc k) = does (toℕ x ≤? toℕ (iter k π x)) ∧ go k
+
+bit : Bool → ℕ
+bit true  = 1
+bit false = 0
+
+-- Number of cycles of π.
+cycles : (π : Fin n → Fin n) → ℕ
+cycles π = foldr _ (λ x acc → bit (least π x) + acc) 0 (allFin _)
+
+-- Rotation system on n darts: an involution α without fixed points and a permutation σ.
+record Rotation (n : ℕ) : Set where
+  field
+    σ α : Fin n → Fin n
+
+-- Face permutation φ = σ ∘ α.
+φ : Rotation n → Fin n → Fin n
+φ r = Rotation.σ r ∘ Rotation.α r
+
+-- V + F, to be compared with n/2 + χ.
+vertices+faces : Rotation n → ℕ
+vertices+faces r = cycles (Rotation.σ r) + cycles (φ r)
+
+-- Example: one edge (n = 2), α swaps the darts, σ = id. Two vertices, one face: V + F = 3 = E + 2 (a sphere).
+open import Data.Fin.Base using () renaming (zero to fz; suc to fs)
+
+private
+  swap : Fin 2 → Fin 2
+  swap fz = fs fz
+  swap (fs fz) = fz
+
+  oneEdge : Rotation 2
+  oneEdge = record { σ = id ; α = swap }
+
+  oneEdge-sphere : vertices+faces oneEdge ≡ 3
+  oneEdge-sphere = refl
