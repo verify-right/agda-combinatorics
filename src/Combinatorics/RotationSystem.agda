@@ -19,7 +19,7 @@ open import Data.Fin.Base using (Fin; toℕ)
 open import Data.Vec.Base using (Vec; allFin; foldr)
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Relation.Nullary.Decidable using (does)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Function.Base using (_∘_; id)
 
 private variable n : ℕ
@@ -70,3 +70,28 @@ private
 
   oneEdge-sphere : vertices+faces oneEdge ≡ 3
   oneEdge-sphere = refl
+
+-- Edge bound from the Euler characteristic.
+-- Let a connected map have V vertices, E edges and F faces, V − E + F = 2 − 2γ (stated without subtraction), and
+-- let every face have at least three darts, so 3F ≤ 2E. Then E + 6 ≤ 3(V + 2γ).
+-- Reference: Mohar, Thomassen, Graphs on Surfaces, Prop. 4.2.1 (edge bound by Euler's formula).
+module EdgeBound where
+  open import Data.Nat.Base using (_*_)
+  open import Data.Nat.Base using (_*_)
+  import Data.Nat.Properties as ℕP
+  import Data.Nat.Solver as NS
+  open import Relation.Binary.PropositionalEquality using (cong; sym; subst)
+  open NS.+-*-Solver
+
+  edge-bound : ∀ V E F γ → V + F + 2 * γ ≡ E + 2 → 3 * F ≤ 2 * E → E + 6 ≤ 3 * (V + 2 * γ)
+  edge-bound V E F γ eq h = ℕP.+-cancelʳ-≤ (3 * F) (E + 6) (3 * (V + 2 * γ)) step
+    where
+      total : 3 * (V + 2 * γ) + 3 * F ≡ 3 * E + 6
+      total = trans (solve 3 (λ v f g → con 3 :* (v :+ con 2 :* g) :+ con 3 :* f := con 3 :* (v :+ f :+ con 2 :* g)) refl V F γ)
+                    (trans (cong (3 *_) eq) (solve 1 (λ e → con 3 :* (e :+ con 2) := con 3 :* e :+ con 6) refl E))
+      step : (E + 6) + 3 * F ≤ 3 * (V + 2 * γ) + 3 * F
+      step = subst ((E + 6) + 3 * F ≤_) (sym total)
+               (sub2 h)
+        where
+          sub2 : 3 * F ≤ 2 * E → (E + 6) + 3 * F ≤ 3 * E + 6
+          sub2 h' = ℕP.≤-trans (ℕP.+-monoʳ-≤ (E + 6) h') (ℕP.≤-reflexive (solve 1 (λ e → (e :+ con 6) :+ con 2 :* e := con 3 :* e :+ con 6) refl E))
