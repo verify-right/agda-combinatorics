@@ -18,7 +18,7 @@ open import Data.List.Membership.Propositional using (_∈_; _∉_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; prep; ↭-trans; ↭-reflexive)
+open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; prep; swap; ↭-refl; ↭-sym; ↭-trans; ↭-reflexive)
 open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (shift; shifts; ++-comm; ++⁺ˡ; ++⁺ʳ)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.List.Relation.Unary.All as All
@@ -38,6 +38,10 @@ open import Combinatorics.DartContraction using (module FaceContract)
 open import Combinatorics.WordRotation {Fin N} _≟_
 open import Combinatorics.WordKit {N} using (uniq-↭; nxt-uq)
 open import Combinatorics.CutFour using (cycles-cut4)
+open import Combinatorics.WordCycles {N} using (cycles-nxt; cycles-id)
+open import Data.List.Membership.DecPropositional (_≟_ {N}) using (_∈?_)
+open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (∈-resp-↭)
+open import Data.List.Base using (length)
 open import Combinatorics.WordContract {N} using (cont; cont-nxt; cont2-nxt)
 open import Combinatorics.MatchedReduction {Fin N} _≟_ fl fl-inv fl-free using (Closed; closed-rest; uniq-split; module Closed)
 open import Combinatorics.WordFaces fl fl-inv fl-free
@@ -280,3 +284,45 @@ module Cross (x : Fin N) (A : List (Fin N)) (y : Fin N) (B C D : List (Fin N)) (
   faces-cross : (V A B C D ≡ [] → ⊥) → cycles (φ (V A B C D)) ≡ cycles (φ (W x A y B C D)) + 4
   faces-cross ne = trans (sym (cycles-cong cut4-faces))
     (cycles-cut4 (φ (W x A y B C D)) φinj x (fl x) y (fl y) n₁ n₂ n₃ (n₄ ne))
+
+-- The crossing word x y x⁻¹ y⁻¹ of the torus has one vertex and one face.
+import Data.Nat.Properties as ℕP
+
+module Torus (x y : Fin N) (cw : Closed (W x [] y [] [] [])) where
+  W₀ W₁ : List (Fin N)
+  W₀ = W x [] y [] [] []
+  W₁ = x ∷ fl y ∷ fl x ∷ y ∷ []
+
+  p : W₀ ↭ W₁
+  p = prep x (↭-trans (swap y (fl x) ↭-refl) (↭-trans (prep (fl x) (swap y (fl y) ↭-refl)) (swap (fl x) (fl y) ↭-refl)))
+
+  u₀ : Unique W₀
+  u₀ = Closed.uniq cw
+  u₁ : Unique W₁
+  u₁ = uniq-↭ p u₀
+
+  φ-nxt : ∀ z → φ W₀ z ≡ nxt W₁ z
+  φ-nxt z with z ∈? W₀
+  ... | no n = trans (cong (alp W₀) (nxt-miss W₀ z n))
+                 (trans (alp-out n) (sym (nxt-miss W₁ z (λ h → n (∈-resp-↭ (↭-sym p) h)))))
+  ... | yes (here refl) =
+    trans (cong (alp W₀) (nxt-uq W₀ [] (y ∷ fl x ∷ fl y ∷ []) z refl u₀))
+      (trans (alp-in (there (here refl))) (sym (nxt-uq W₁ [] (fl y ∷ fl x ∷ y ∷ []) z refl u₁)))
+  ... | yes (there (here refl)) =
+    trans (cong (alp W₀) (nxt-uq W₀ (x ∷ []) (fl x ∷ fl y ∷ []) z refl u₀))
+      (trans (alp-in (there (there (here refl)))) (trans (fl-inv x) (sym (nxt-uq W₁ (x ∷ fl y ∷ fl x ∷ []) [] z refl u₁))))
+  ... | yes (there (there (here refl))) =
+    trans (cong (alp W₀) (nxt-uq W₀ (x ∷ y ∷ []) (fl y ∷ []) (fl x) refl u₀))
+      (trans (alp-in (there (there (there (here refl))))) (trans (fl-inv y) (sym (nxt-uq W₁ (x ∷ fl y ∷ []) (y ∷ []) (fl x) refl u₁))))
+  ... | yes (there (there (there (here refl)))) =
+    trans (cong (alp W₀) (nxt-uq W₀ (x ∷ y ∷ fl x ∷ []) [] (fl y) refl u₀))
+      (trans (alp-in (here refl)) (sym (nxt-uq W₁ (x ∷ []) (fl x ∷ y ∷ []) (fl y) refl u₁)))
+
+  -- Faces of the torus word: N − 3.  Faces of the empty word: N.
+  faces-torus : cycles (φ W₀) + 3 ≡ cycles (φ [])
+  faces-torus = trans (ℕP.+-cancelʳ-≡ 1 _ _ (trans (ℕP.+-assoc (cycles (φ W₀)) 3 1)
+                         (trans (cong (_+ 4) (cycles-cong φ-nxt)) (cycles-nxt x (fl y ∷ fl x ∷ y ∷ []) u₁))))
+                      (sym φ₀)
+    where
+      φ₀ : cycles (φ []) ≡ N
+      φ₀ = trans (cycles-cong (λ z → trans (cong (alp []) (nxt-miss [] z (λ ()))) (alp-out {[]} {z} (λ ())))) cycles-id
