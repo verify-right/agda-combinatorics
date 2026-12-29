@@ -38,6 +38,10 @@ private variable n : ℕ
 Σℤ ℕ.zero f = + 0
 Σℤ (suc n) f = f zero + Σℤ n (f ∘ suc)
 
+Σℤ-cong : {f g : Fin n → ℤ} → (∀ i → f i ≡ g i) → Σℤ n f ≡ Σℤ n g
+Σℤ-cong {ℕ.zero} h = refl
+Σℤ-cong {suc n} h = cong₂ _+_ (h zero) (Σℤ-cong (h ∘ suc))
+
 Σℤ-mono : {f g : Fin n → ℤ} → (∀ i → f i ℤ.≤ g i) → Σℤ n f ℤ.≤ Σℤ n g
 Σℤ-mono {ℕ.zero} h = ℤ.+≤+ ℕ.z≤n
 Σℤ-mono {suc n} h = ℤₚ.+-mono-≤ (h zero) (Σℤ-mono (h ∘ suc))
