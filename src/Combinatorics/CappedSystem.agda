@@ -46,17 +46,11 @@ open Count using (cycles)
 open import Combinatorics.WordRotation {Fin N} _≟_ using (nxt)
 open import Combinatorics.WordFaces fl fl-inv fl-free using (alp; fl-inj)
 
-Sys : Set
-Sys = List (List (Fin N))
+open import Combinatorics.CappedPerm {N} using (Sys; σS)
 
 -- all darts, vertex by vertex
 darts : Sys → List (Fin N)
 darts = concat
-
--- vertex permutation: the product of the vertex rotations
-σS : Sys → Fin N → Fin N
-σS [] z = z
-σS (L ∷ Ls) z = nxt L (σS Ls z)
 
 -- face permutation
 φS : Sys → Fin N → Fin N
