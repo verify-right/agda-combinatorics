@@ -73,3 +73,4 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.ClusterConnected` | `Conn`, `lift-conn`, `LoopConn.loop-conn`, `BigonConn.bigon-conn` | Connectivity of the real darts under σ and α is preserved by deleting a loop-face edge or a bigon-face edge. |
 | `Combinatorics.ClusterContractConn` | `ContrConn.contract-conn` | Contracting a contractible edge (endpoints on different vertices) keeps the real darts connected. |
 | `Combinatorics.Quasimorphism` | `sum-le` | For a quasimorphism φ of defect D on a group, if g is a product of conjugates of `r i` (i in s) and γ commutators, then Σ φ(r i) ≤ φ g + (3|s| + 4γ) D. Port of `IsQuasimorphism.sum_le` (Brooks, Bavard). |
+| `Combinatorics.FreeWord` | `FreeGroup` | Free group on reduced words over letters with a decidable equality and an involution; multiplication cancels at the junction (`mulL`), associativity from `push-mul`, inverse `invL`. |
