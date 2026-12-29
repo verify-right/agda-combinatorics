@@ -98,3 +98,4 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | Combinatorics.WordCross | cut4-faces | cutting x, x⁻¹, y, y⁻¹ out of φ_W gives φ_V pointwise for V = C B A D |
 | Combinatorics.WordCross | faces-cross, Torus.faces-torus | crossing step adds four faces (padded) when V ≠ []; the torus word x y x⁻¹ y⁻¹ has N−3 |
 | Combinatorics.WordAdjacent | Adj.faces-adjacent, Pair.faces-pair | adjacent pair d d⁻¹ deleted adds one face (padded); word d d⁻¹ has the identity as face permutation |
+| Combinatorics.WordEuler | faces-trace | for a matched word with a trace of n crossing steps, 2·cycles φ_w + length w + 4n = 2N + ε w (Euler genus formula, padded) |

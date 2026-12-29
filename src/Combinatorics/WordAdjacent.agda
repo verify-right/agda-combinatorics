@@ -151,6 +151,10 @@ module Adj (A : List (Fin N)) (d : Fin N) (C : List (Fin N)) (cw : Closed (A ++ 
       V′ : cycles (sc (sc (nxt w) d) (fl d)) ≡ cycles (nxt w) + 2
       V′ = vertices-delete (nxt w) inj d (fl d) n1 n2
 
+-- The empty word has the identity as face permutation: N faces (padded).
+faces-nil : cycles (φ []) ≡ N
+faces-nil = trans (cycles-cong (λ z → trans (cong (alp []) (nxt-miss [] z (λ ()))) (alp-out {[]} {z} (λ ())))) cycles-id
+
 -- The word d d⁻¹ has the identity as face permutation.
 module Pair (d : Fin N) (cw : Closed (d ∷ fl d ∷ [])) where
   w₀ : List (Fin N)
@@ -164,7 +168,4 @@ module Pair (d : Fin N) (cw : Closed (d ∷ fl d ∷ [])) where
   ... | yes (there (here refl)) = trans (cong (alp w₀) (nxt-uq w₀ (d ∷ []) [] z refl (Closed.uniq cw))) (alp-in (here refl))
 
   faces-pair : cycles (φ w₀) ≡ cycles (φ [])
-  faces-pair = trans (cycles-cong (λ z → trans (φ-id z) (sym (φ[] z)))) refl
-    where
-      φ[] : ∀ z → φ [] z ≡ z
-      φ[] z = trans (cong (alp []) (nxt-miss [] z (λ ()))) (alp-out {[]} {z} (λ ()))
+  faces-pair = trans (trans (cycles-cong φ-id) cycles-id) (sym faces-nil)
