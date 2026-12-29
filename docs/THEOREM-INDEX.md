@@ -96,3 +96,5 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.WordContract` | `cont`, `cont-nxt`, `cont2-nxt`, `uniq-del` | Contracting the chord {x, x'} of the cycle x Q x' R gives the product of the successor maps of Q and R; contracting then {y, y'} with y in Q, y' in R gives the successor map of the word C B A D for x A y B x' C y' D. |
 | Combinatorics.WordFaces | alp, alp-in, alp-out, alp-inv, alp-del | padded partner map of a closed word; deleting a pair equals composing with tr x (fl x) |
 | Combinatorics.WordCross | cut4-faces | cutting x, x⁻¹, y, y⁻¹ out of φ_W gives φ_V pointwise for V = C B A D |
+| Combinatorics.WordCross | faces-cross, Torus.faces-torus | crossing step adds four faces (padded) when V ≠ []; the torus word x y x⁻¹ y⁻¹ has N−3 |
+| Combinatorics.WordAdjacent | Adj.faces-adjacent, Pair.faces-pair | adjacent pair d d⁻¹ deleted adds one face (padded); word d d⁻¹ has the identity as face permutation |
