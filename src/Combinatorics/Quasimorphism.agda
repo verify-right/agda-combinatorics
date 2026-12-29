@@ -88,6 +88,11 @@ bit : Bool → ℕ
 bit true = 1
 bit false = 0
 
+-- number of the indices in s flagged by T
+cnt : ∀ {ι : Set} → (ι → Bool) → List ι → ℕ
+cnt T [] = 0
+cnt T (i ∷ s) = bit (T i) ℕ+ cnt T s
+
 module _ {c ℓ} (G : Group c ℓ) where
   open Group G using (_≈_) renaming (Carrier to G₀; _∙_ to _*ᴳ_; ε to e; _⁻¹ to inv)
   open import Algebra.Properties.Group G using (ε⁻¹≈ε)
@@ -114,11 +119,6 @@ module _ {c ℓ} (G : Group c ℓ) where
     base : ∀ {g x} → Handles γ g → x ≈ g → Decomposes r γ [] x
     cons : ∀ {i s g x y} a → y ≈ r i → Decomposes r γ s g → x ≈ conj a y *ᴳ g →
            Decomposes r γ (i ∷ s) x
-
-  -- number of the indices in s flagged by T
-  cnt : ∀ {ι : Set} → (ι → Bool) → List ι → ℕ
-  cnt T [] = 0
-  cnt T (i ∷ s) = bit (T i) ℕ+ cnt T s
 
   module _ {φ : G₀ → ℤ} {D : ℤ} (Q : IsQuasimorphism φ D) where
     open IsQuasimorphism Q
