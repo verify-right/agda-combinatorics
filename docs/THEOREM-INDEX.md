@@ -92,3 +92,4 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.MatchedReduction` | `matched-reduces` | Every matched word (each dart once, partner `fl d` present) has a trace of adjacent-pair deletions and n crossing steps (prefix allowed). Proof: the first letter either closes an adjacent pair, crosses a later pair, or encloses a matched block, which is searched recursively. n is not claimed minimal. |
 | `Combinatorics.MatchedHandles` | `matched-product` | A matched word evaluates in every group to a product of n commutators. |
 | `Combinatorics.ShortcutCompose` | `sc-cong`, `sc-comp-right`, `sc-comp-left` | `sc` respects pointwise equality; for an injective factor fixing x, sc (f ∘ g) x = sc f x ∘ g (resp. f ∘ sc g x). |
+| `Combinatorics.WordSplit` | `nxt-split2`, `sep` | For distinct letters, the successor map of the cycle a Q b R composed with the transposition of a and b is the product of the cycles (a R) and (b Q). |
