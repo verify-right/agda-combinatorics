@@ -40,7 +40,7 @@ import Combinatorics.FreeWord as FW
 
 open +-*-Solver
 
-module _ {L C : Set} (_≟L_ : DecidableEquality L) (_≟C_ : DecidableEquality C)
+module Counting {L C : Set} (_≟L_ : DecidableEquality L) (_≟C_ : DecidableEquality C)
          (flip : L → L) (flip-flip : ∀ a → flip (flip a) ≡ a) (colour : L → C) where
 
   open FW.Words _≟L_ flip flip-flip
