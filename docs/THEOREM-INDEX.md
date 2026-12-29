@@ -109,6 +109,10 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.HandleConcat` | `handles-concat` | A list of handle words multiplies, by `handles-++`, to one handle word of the summed length. The empty list is the group identity. Not `Decomposes`. |
 | `Combinatorics.HandleTrace` | `Trace`, `handles-traces` | A list of matched reduction traces multiplies, by `matched-handles` and `handles-concat`, to one handle word. The carrier is the product of the word evaluations, and the length is the sum of the crossing counts. Not `Decomposes`. |
 | `Combinatorics.TracedHandles` | `traces`, `trace-count`, `handles-traced` | A `CappedLoops.Traced` value is a list of those traces. The sum of the crossing counts is the traced index, so `handles-traces` yields `Handles` of that index. Not `Decomposes`. |
+| `Combinatorics.OriginEval` | `e-trace`, `e-wordG` | The capped origin evaluation agrees with `HandleTrace.ev` and, at `Group 0ℓ 0ℓ`, with a supplied `wordG` of `toOut`, by induction on the word. |
+| `Combinatorics.FinalCap` | `suffix` | `Prod` on `map just s ++ [nothing]` splits as `R * (h * (inv O * inv h))`. |
+| `Combinatorics.ContractGen` | `generated` | A valid system contracts to closed traced words. The merge is `B ++ A`. `c` is the terminal length. |
+| `Combinatorics.GenusAssemble` | `assemble` | Ordinary words, a contraction of the cap, a trace and Euler's count give `CardLe.Genus` on `toM` and `toOut`. |
 | `Combinatorics.CappedGenus` | `euler-loops`, `handles-genus` | A contraction from `Ls` to a traced loop-only list of handle count `n` carries Euler's formula back to `Ls`. If `Ls` also has Euler genus `γ` for that component count, then `n ≡ γ`. Not `CardLe.Genus`. |
 | `Combinatorics.ShortcutCompose` | `sc-cong`, `sc-comp-right`, `sc-comp-left` | `sc` respects pointwise equality; for an injective factor fixing x, sc (f ∘ g) x = sc f x ∘ g (resp. f ∘ sc g x). |
 | `Combinatorics.WordSplit` | `nxt-split2`, `sep` | For distinct letters, the successor map of the cycle a Q b R composed with the transposition of a and b is the product of the cycles (a R) and (b Q). |
