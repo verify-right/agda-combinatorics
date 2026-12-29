@@ -28,7 +28,7 @@ open import Relation.Binary using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 
-module _ {L : Set} (_≟_ : DecidableEquality L) (flip : L → L)
+module Words {L : Set} (_≟_ : DecidableEquality L) (flip : L → L)
          (flip-flip : ∀ a → flip (flip a) ≡ a) where
 
   data Red : List L → Set where

@@ -26,7 +26,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product using (_×_; _,_)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary using (DecidableEquality)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 
 module _ {C : Set} (_≟_ : DecidableEquality C) where
 
@@ -144,3 +144,16 @@ module _ {C : Set} (_≟_ : DecidableEquality C) where
             fix (i , ne) with sub i
             ... | here q = ⊥-elim (ne q)
             ... | there m = m
+
+  jump-same : ∀ {a b : C} → a ≡ b → jump a b ≡ 0
+  jump-same {a} {b} p = go (a ≟ b)
+    where go : (d : Dec (a ≡ b)) → jumpD d ≡ 0
+          go (yes _) = refl
+          go (no n) = ⊥-elim (n p)
+
+  -- a list of one colour has no changes
+  changes-const : ∀ {own} l → All (_≡ own) l → changes l ≡ 0
+  changes-const [] _ = refl
+  changes-const (a ∷ []) _ = refl
+  changes-const (a ∷ b ∷ l) (pa ∷ᵃ pb ∷ᵃ ps) =
+    trans (cong₂ _+_ (jump-same (trans pa (sym pb))) (changes-const (b ∷ l) (pb ∷ᵃ ps))) refl
