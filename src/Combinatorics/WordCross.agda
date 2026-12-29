@@ -20,17 +20,26 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; prep; ↭-trans; ↭-reflexive)
 open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (shift; shifts; ++-comm; ++⁺ˡ; ++⁺ʳ)
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
+import Data.List.Relation.Unary.All as All
+open import Data.List.Relation.Unary.AllPairs using (_∷_)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst)
-open import Combinatorics.Shortcut using (sc; shortcut-inj)
+open import Combinatorics.Shortcut using (sc; shortcut-inj; sc-hit; sc-miss)
 open import Combinatorics.ShortcutCompose using (sc-cong)
+open import Combinatorics.ShortcutCycles using (cycles-cong)
+open import Combinatorics.OrbitCount using (module Count)
+open Count using (cycles)
+open import Data.Nat.Base using (_+_)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Relation.Nullary using (Dec; yes; no)
 open import Combinatorics.CutFour using (cut4)
 open import Combinatorics.TranspositionCycles using (tr; tr-inj)
 open import Combinatorics.DartContraction using (module FaceContract)
 open import Combinatorics.WordRotation {Fin N} _≟_
-open import Combinatorics.WordKit {N} using (uniq-↭)
+open import Combinatorics.WordKit {N} using (uniq-↭; nxt-uq)
+open import Combinatorics.CutFour using (cycles-cut4)
 open import Combinatorics.WordContract {N} using (cont; cont-nxt; cont2-nxt)
-open import Combinatorics.MatchedReduction {Fin N} _≟_ fl fl-inv fl-free using (Closed; closed-rest; module Closed)
+open import Combinatorics.MatchedReduction {Fin N} _≟_ fl fl-inv fl-free using (Closed; closed-rest; uniq-split; module Closed)
 open import Combinatorics.WordFaces fl fl-inv fl-free
 
 W : Fin N → List (Fin N) → Fin N → List (Fin N) → List (Fin N) → List (Fin N) → List (Fin N)
@@ -66,6 +75,37 @@ perm-pair2 A y B C D =
     (prep y (↭-trans (↭-reflexive (sym (++-assoc (A ++ B) C (fl y ∷ D))))
              (↭-trans (shift (fl y) ((A ++ B) ++ C) D)
                (prep (fl y) (↭-trans (↭-reflexive (++-assoc (A ++ B) C D)) (perm-blocks A B C D))))))
+
+hdQ : ∀ a (A : List (Fin N)) y B T T₂ → hd a (((A ++ y ∷ B) ++ T) ++ T₂) ∈ A ++ y ∷ B
+hdQ a [] y B T T₂ = here refl
+hdQ a (_ ∷ A) y B T T₂ = here refl
+
+hdR : ∀ a (C : List (Fin N)) fy D T → hd a ((C ++ fy ∷ D) ++ T) ∈ C ++ fy ∷ D
+hdR a [] fy D T = here refl
+hdR a (_ ∷ C) fy D T = here refl
+
+uq-head : ∀ {a : Fin N} {L} → Unique (a ∷ L) → a ∉ L
+uq-head (p ∷ _) h = All.lookup p h refl
+
+uq-tail : ∀ {a : Fin N} {L} → Unique (a ∷ L) → Unique L
+uq-tail (_ ∷ u) = u
+
+V-nil : ∀ {A B C D : List (Fin N)} → A ≡ [] → B ≡ [] → C ≡ [] → D ≡ [] → V A B C D ≡ []
+V-nil refl refl refl refl = refl
+
+-- A letter alone in its cycle: the word is that letter.
+nxt-self : ∀ (L : List (Fin N)) a T → Unique (L ++ a ∷ T) → nxt (L ++ a ∷ T) a ≡ a → L ≡ [] × T ≡ []
+nxt-self L a T u e = go L T aL aT (trans (sym (nxt-uq (L ++ a ∷ T) L T a refl u)) e)
+  where
+    aL : a ∉ L
+    aL = uniq-∉pre L a T u
+    aT : a ∉ T
+    aT with uniq-split L (a ∷ T) u
+    ... | _ , (pa ∷ _) , _ = λ h → All.lookup pa h refl
+    go : ∀ L′ T′ → a ∉ L′ → a ∉ T′ → hd a (T′ ++ L′) ≡ a → L′ ≡ [] × T′ ≡ []
+    go [] [] _ _ h = refl , refl
+    go (l ∷ L′) [] n _ h = ⊥-elim (n (here (sym h)))
+    go L′ (t ∷ T′) _ n h = ⊥-elim (n (here (sym h)))
 
 module Cross (x : Fin N) (A : List (Fin N)) (y : Fin N) (B C D : List (Fin N)) (cw : Closed (W x A y B C D)) where
   Q R : List (Fin N)
@@ -141,3 +181,102 @@ module Cross (x : Fin N) (A : List (Fin N)) (y : Fin N) (B C D : List (Fin N)) (
         (trans (cong (tr y (fl y) ∘ alp w₁) (cont2-nxt x A y B (fl x) C (fl y) D uW z))
                (alp-del w₁ (V A B C D) y p₂ u₂ (nxt (V A B C D) z))))
     where open import Function.Base using (_∘_)
+
+  ------------------------------------------------------------------
+  -- No dart is alone in its cycle at the four cuts
+
+  x∉w₁ : x ∉ w₁
+  x∉w₁ h = uq-head u₁ (there h)
+
+  fx∉w₁ : fl x ∉ w₁
+  fx∉w₁ = uq-head (uq-tail u₁)
+
+  x∉Q : x ∉ Q
+  x∉Q h = x∉w₁ (∈-++⁺ˡ h)
+  x∉R : x ∉ R
+  x∉R h = x∉w₁ (∈-++⁺ʳ Q h)
+  fx∉Q : fl x ∉ Q
+  fx∉Q h = fx∉w₁ (∈-++⁺ˡ h)
+
+  uQ : Unique Q
+  uQ = proj₁ (uniq-split Q R (Closed.uniq cw₁))
+  uR : Unique R
+  uR = proj₁ (proj₂ (uniq-split Q R (Closed.uniq cw₁)))
+  dj : ∀ {z} → z ∈ Q → z ∈ R → ⊥
+  dj = proj₂ (proj₂ (uniq-split Q R (Closed.uniq cw₁)))
+
+  y∈Q : y ∈ Q
+  y∈Q = ∈-++⁺ʳ A (here refl)
+  fy∈R : fl y ∈ R
+  fy∈R = ∈-++⁺ʳ C (here refl)
+  y∉R : y ∉ R
+  y∉R h = dj y∈Q h
+  fy∉Q : fl y ∉ Q
+  fy∉Q h = dj h fy∈R
+
+  n₁ : φ (W x A y B C D) x ≡ x → ⊥
+  n₁ e = fx∉Q (subst (_∈ Q) (trans (sym (fl-inv q)) (cong fl (trans (sym (φx)) e))) qQ)
+    where
+      q : Fin N
+      q = hd x (((A ++ y ∷ B) ++ fl x ∷ R) ++ [])
+      qQ : q ∈ Q
+      qQ = hdQ x A y B (fl x ∷ R) []
+      φx : φ (W x A y B C D) x ≡ fl q
+      φx = trans (cong (alp (W x A y B C D)) (nxt-uq (W x A y B C D) [] ((A ++ y ∷ B) ++ fl x ∷ R) x refl uW))
+             (alp-in (there (∈-++⁺ˡ qQ)))
+
+  n₂ : sc (φ (W x A y B C D)) x (fl x) ≡ fl x → ⊥
+  n₂ e = go (φ (W x A y B C D) (fl x) ≟ x)
+    where
+      q r : Fin N
+      q = hd x (((A ++ y ∷ B) ++ fl x ∷ R) ++ [])
+      r = hd (fl x) ((C ++ fl y ∷ D) ++ x ∷ Q)
+      qQ : q ∈ Q
+      qQ = hdQ x A y B (fl x ∷ R) []
+      rR : r ∈ R
+      rR = hdR (fl x) C (fl y) D (x ∷ Q)
+      φx : φ (W x A y B C D) x ≡ fl q
+      φx = trans (cong (alp (W x A y B C D)) (nxt-uq (W x A y B C D) [] ((A ++ y ∷ B) ++ fl x ∷ R) x refl uW))
+             (alp-in (there (∈-++⁺ˡ qQ)))
+      φfx : φ (W x A y B C D) (fl x) ≡ fl r
+      φfx = trans (cong (alp (W x A y B C D)) (nxt-uq (W x A y B C D) (x ∷ Q) R (fl x) refl uW))
+              (alp-in (there (∈-++⁺ʳ Q (there rR))))
+      go : Dec (φ (W x A y B C D) (fl x) ≡ x) → ⊥
+      go (yes h) = x∉Q (subst (_∈ Q) (fl-inj (trans (sym φx) (trans (sym (sc-hit (φ (W x A y B C D)) x (fl x) (λ z → xx (sym z)) h)) e))) qQ)
+      go (no h) = x∉R (subst (_∈ R) (fl-inj (trans (sym φfx) (trans (sym (sc-miss (φ (W x A y B C D)) x (fl x) (λ z → xx (sym z)) h)) e))) rR)
+
+  ψ : Fin N → Fin N
+  ψ z = alp w₁ (σ₁ z)
+
+  nxtQ∈ : ∀ {z} → z ∈ Q → σ₁ z ≡ nxt Q z
+  nxtQ∈ {z} h = trans (σ₁-nxt z) (nxt-miss R (nxt Q z) (λ m → dj (nxt-∈′ Q z uQ h) m))
+
+  ψy : ψ y ≡ fl (nxt Q y)
+  ψy = trans (cong (alp w₁) (nxtQ∈ y∈Q)) (alp-in (∈-++⁺ˡ (nxt-∈′ Q y uQ y∈Q)))
+
+  n₃ : sc (sc (φ (W x A y B C D)) x) (fl x) y ≡ y → ⊥
+  n₃ e = fy∉Q (subst (_∈ Q) (trans (sym (fl-inv (nxt Q y))) (cong fl (trans (sym ψy) (trans (sym (φ₁ y)) e)))) (nxt-∈′ Q y uQ y∈Q))
+
+  σ₁fy : σ₁ (fl y) ≡ nxt R (fl y)
+  σ₁fy = trans (σ₁-nxt (fl y)) (cong (nxt R) (nxt-miss Q (fl y) fy∉Q))
+
+  ψfy : ψ (fl y) ≡ fl (nxt R (fl y))
+  ψfy = trans (cong (alp w₁) σ₁fy) (alp-in (∈-++⁺ʳ Q (nxt-∈′ R (fl y) uR fy∈R)))
+
+  n₄ : (V A B C D ≡ [] → ⊥) → sc (sc (sc (φ (W x A y B C D)) x) (fl x)) y (fl y) ≡ fl y → ⊥
+  n₄ ne e = go (ψ (fl y) ≟ y) (trans (sym (sc-cong φ₁ y (fl y))) e)
+    where
+      go : Dec (ψ (fl y) ≡ y) → sc ψ y (fl y) ≡ fl y → ⊥
+      go (no h) e′ = y∉R (subst (_∈ R) (fl-inj (trans (sym ψfy) (trans (sym (sc-miss ψ y (fl y) (λ z → yy (sym z)) h)) e′)))
+                        (nxt-∈′ R (fl y) uR fy∈R))
+      go (yes h) e′ with nxt-self C (fl y) D uR (trans (sym (fl-inv (nxt R (fl y)))) (trans (cong fl (trans (sym ψfy) h)) refl))
+                       | nxt-self A y B uQ (fl-inj (trans (sym ψy) (trans (sym (sc-hit ψ y (fl y) (λ z → yy (sym z)) h)) e′)))
+      ... | c , d | a , b = ne (V-nil a b c d)
+
+  φinj : ∀ {a b} → φ (W x A y B C D) a ≡ φ (W x A y B C D) b → a ≡ b
+  φinj e = inj₀ (trans (sym (alp-inv cw _)) (trans (cong (alp (W x A y B C D)) e) (alp-inv cw _)))
+
+  -- Each crossing step adds four to the number of faces (padded count).
+  faces-cross : (V A B C D ≡ [] → ⊥) → cycles (φ (V A B C D)) ≡ cycles (φ (W x A y B C D)) + 4
+  faces-cross ne = trans (sym (cycles-cong cut4-faces))
+    (cycles-cut4 (φ (W x A y B C D)) φinj x (fl x) y (fl y) n₁ n₂ n₃ (n₄ ne))
