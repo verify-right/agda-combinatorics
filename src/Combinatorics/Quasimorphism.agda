@@ -32,21 +32,21 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open +-*-Solver
 
 -- Linear combinations of inequalities: add the nonnegative slacks.
+slack : ∀ {a b} → a ℤ.≤ b → + 0 ℤ.≤ b - a
+slack = ℤₚ.i≤j⇒0≤j-i
+
+comb2 : ∀ {a₁ b₁ a₂ b₂ a b} → a₁ ℤ.≤ b₁ → a₂ ℤ.≤ b₂ →
+        (b₁ - a₁) + (b₂ - a₂) ≡ b - a → a ℤ.≤ b
+comb2 h₁ h₂ eq = ℤₚ.0≤i-j⇒j≤i
+  (subst (+ 0 ℤ.≤_) eq (ℤₚ.+-mono-≤ (slack h₁) (slack h₂)))
+
+comb3 : ∀ {a₁ b₁ a₂ b₂ a₃ b₃ a b} → a₁ ℤ.≤ b₁ → a₂ ℤ.≤ b₂ → a₃ ℤ.≤ b₃ →
+        ((b₁ - a₁) + (b₂ - a₂)) + (b₃ - a₃) ≡ b - a → a ℤ.≤ b
+comb3 h₁ h₂ h₃ eq = ℤₚ.0≤i-j⇒j≤i
+  (subst (+ 0 ℤ.≤_) eq
+    (ℤₚ.+-mono-≤ (ℤₚ.+-mono-≤ (slack h₁) (slack h₂)) (slack h₃)))
+
 private
-  slack : ∀ {a b} → a ℤ.≤ b → + 0 ℤ.≤ b - a
-  slack = ℤₚ.i≤j⇒0≤j-i
-
-  comb2 : ∀ {a₁ b₁ a₂ b₂ a b} → a₁ ℤ.≤ b₁ → a₂ ℤ.≤ b₂ →
-          (b₁ - a₁) + (b₂ - a₂) ≡ b - a → a ℤ.≤ b
-  comb2 h₁ h₂ eq = ℤₚ.0≤i-j⇒j≤i
-    (subst (+ 0 ℤ.≤_) eq (ℤₚ.+-mono-≤ (slack h₁) (slack h₂)))
-
-  comb3 : ∀ {a₁ b₁ a₂ b₂ a₃ b₃ a b} → a₁ ℤ.≤ b₁ → a₂ ℤ.≤ b₂ → a₃ ℤ.≤ b₃ →
-          ((b₁ - a₁) + (b₂ - a₂)) + (b₃ - a₃) ≡ b - a → a ℤ.≤ b
-  comb3 h₁ h₂ h₃ eq = ℤₚ.0≤i-j⇒j≤i
-    (subst (+ 0 ℤ.≤_) eq
-      (ℤₚ.+-mono-≤ (ℤₚ.+-mono-≤ (slack h₁) (slack h₂)) (slack h₃)))
-
   odd-zero : ∀ x → x ≡ - x → + 0 ℤ.≤ x
   odd-zero (+ n) _ = ℤ.+≤+ ℕ.z≤n
   odd-zero ℤ.-[1+ n ] ()

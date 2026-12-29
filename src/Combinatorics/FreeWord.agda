@@ -20,7 +20,7 @@ open import Algebra.Structures using (IsGroup; IsMonoid; IsSemigroup; IsMagma)
 open import Relation.Binary using (IsEquivalence)
 open import Function using (_∘_; id)
 open import Data.List using (List; []; _∷_; _++_; reverse; map)
-open import Data.List.Properties using (++-assoc; map-++; reverse-++; reverse-involutive; unfold-reverse; reverse-map; map-∘; map-id; map-cong)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; reverse-++; reverse-involutive; unfold-reverse; reverse-map; map-∘; map-id; map-cong)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Nullary using (Dec; yes; no; ¬_)
@@ -150,6 +150,56 @@ module _ {L : Set} (_≟_ : DecidableEquality L) (flip : L → L)
                           (trans (cong (_++ flip a ∷ []) (invL-cons b l)) (++-assoc (invL l) _ _))))
       (red-snoc (invL l) (subst Red (invL-cons b l) (invL-red r))
         (λ p → n (trans (sym (flip-flip b)) (sym p))))
+
+  red-prefix : ∀ p {q} → Red (p ++ q) → Red p
+  red-prefix [] _ = nil
+  red-prefix (b ∷ []) _ = sing
+  red-prefix (b ∷ c ∷ p) (cons n r) = cons n (red-prefix (c ∷ p) r)
+
+  red-suffix : ∀ p {q} → Red (p ++ q) → Red q
+  red-suffix [] r = r
+  red-suffix (b ∷ p) r = red-suffix p (red-tail r)
+
+  -- joining two reduced words whose adjacent letters do not cancel
+  red-join : ∀ p {x y q} → Red (p ++ x ∷ []) → Red (y ∷ q) → y ≢ flip x →
+             Red (p ++ x ∷ y ∷ q)
+  red-join [] _ r n = cons n r
+  red-join (b ∷ []) (cons m _) r n = cons m (cons n r)
+  red-join (b ∷ c ∷ p) (cons m r') r n = cons m (red-join (c ∷ p) r' r n)
+
+  mulL-append : ∀ p {q} → Red (p ++ q) → mulL p q ≡ p ++ q
+  mulL-append [] r = refl
+  mulL-append (a ∷ p) r = trans (cong (push a) (mulL-append p (red-tail r))) (push-cons r)
+
+  cancel-prefix : ∀ y z → mulL (invL y) (y ++ z) ≡ z
+  cancel-prefix [] z = refl
+  cancel-prefix (b ∷ y) z =
+    trans (cong (λ t → mulL t (b ∷ y ++ z)) (invL-cons b y))
+      (trans (mulL-++ (invL y) (flip b ∷ []) (b ∷ y ++ z))
+        (trans (cong (mulL (invL y)) (push-cancel b (y ++ z))) (cancel-prefix y z)))
+
+  -- longest common beginning of l and m: l = y ++ x, m = y ++ z
+  data Cancel (l m : List L) : Set where
+    cancel : ∀ x y z → l ≡ y ++ x → m ≡ y ++ z → Red (invL x ++ z) → Cancel l m
+
+  exists-cancel : ∀ l {m} → Red (invL l) → Red m → Cancel l m
+  exists-cancel [] _ rm = cancel [] [] _ refl refl rm
+  exists-cancel (a ∷ l) {m} hl rm = step m rm (invL-cons a l)
+    where
+    hl' : Red (invL l ++ flip a ∷ [])
+    hl' = subst Red (invL-cons a l) hl
+
+    step : ∀ m → Red m → invL (a ∷ l) ≡ invL l ++ flip a ∷ [] → Cancel (a ∷ l) m
+    step [] rm' _ = cancel (a ∷ l) [] [] refl refl (subst Red (sym (++-identityʳ (invL (a ∷ l)))) hl)
+    step (c ∷ m') rm' _ = go (c ≟ a)
+      where
+      go : Dec (c ≡ a) → Cancel (a ∷ l) (c ∷ m')
+      go (yes p) with exists-cancel l (red-prefix (invL l) hl') (red-tail (subst (λ t → Red (t ∷ m')) p rm'))
+      ... | cancel x y z el em r = cancel x (a ∷ y) z (cong (a ∷_) el)
+                                     (trans (cong (_∷ m') p) (cong (a ∷_) em)) r
+      go (no n) = cancel (a ∷ l) [] (c ∷ m') refl refl
+        (subst Red (sym (trans (cong (_++ c ∷ m') (invL-cons a l)) (++-assoc (invL l) _ _)))
+          (red-join (invL l) hl' rm' (λ p → n (trans p (flip-flip a)))))
 
   FreeGroup : Group _ _
   FreeGroup = record
