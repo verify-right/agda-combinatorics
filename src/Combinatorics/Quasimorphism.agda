@@ -26,6 +26,9 @@ open import Data.Integer as ℤ using (ℤ; _+_; _-_; _*_; -_; +_)
 open import Data.Integer.Properties as ℤₚ
 open import Data.Integer.Solver using (module +-*-Solver)
 open import Data.List using (List; []; _∷_; length)
+open import Data.Nat.Base using () renaming (_+_ to _ℕ+_)
+open import Data.Bool using (Bool; true; false)
+open import Data.List.Relation.Unary.All using (All) renaming (_∷_ to _∷ᵃ_)
 open import Data.Nat as ℕ using (ℕ; zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 
@@ -47,6 +50,11 @@ comb3 h₁ h₂ h₃ eq = ℤₚ.0≤i-j⇒j≤i
     (ℤₚ.+-mono-≤ (ℤₚ.+-mono-≤ (slack h₁) (slack h₂)) (slack h₃)))
 
 private
+  odd-zero′ : ∀ x → x ≡ - x → x ≡ + 0
+  odd-zero′ (+ zero) _ = refl
+  odd-zero′ (+ suc n) ()
+  odd-zero′ ℤ.-[1+ n ] ()
+
   odd-zero : ∀ x → x ≡ - x → + 0 ℤ.≤ x
   odd-zero (+ n) _ = ℤ.+≤+ ℕ.z≤n
   odd-zero ℤ.-[1+ n ] ()
@@ -76,6 +84,10 @@ private
             (((c :+ (con (+ 2) :* D)) :- r) :+ ((y :+ ((con (+ 3) :* L) :+ (con (+ 4) :* G)) :* D) :- Σ)) :+ ((cy :+ D) :- (c :+ y))
             := (cy :+ ((con (+ 3) :* (con (+ 1) :+ L)) :+ (con (+ 4) :* G)) :* D) :- (r :+ Σ)) refl
 
+bit : Bool → ℕ
+bit true = 1
+bit false = 0
+
 module _ {c ℓ} (G : Group c ℓ) where
   open Group G using (_≈_) renaming (Carrier to G₀; _∙_ to _*ᴳ_; ε to e; _⁻¹ to inv)
   open import Algebra.Properties.Group G using (ε⁻¹≈ε)
@@ -96,10 +108,17 @@ module _ {c ℓ} (G : Group c ℓ) where
     nil  : Handles 0 e
     snoc : ∀ {n g} a b → Handles n g → Handles (suc n) (g *ᴳ comm a b)
 
+  -- Decomposes r γ s x: x is equal to a product of conjugates of values
+  -- y ≈ r i (one for each i in s) followed by γ commutators.
   data Decomposes {ι : Set} (r : ι → G₀) (γ : ℕ) : List ι → G₀ → Set (c ⊔ ℓ) where
-    base : ∀ {g} → Handles γ g → Decomposes r γ [] g
-    cons : ∀ {i s g} a → Decomposes r γ s g →
-           Decomposes r γ (i ∷ s) (conj a (r i) *ᴳ g)
+    base : ∀ {g x} → Handles γ g → x ≈ g → Decomposes r γ [] x
+    cons : ∀ {i s g x y} a → y ≈ r i → Decomposes r γ s g → x ≈ conj a y *ᴳ g →
+           Decomposes r γ (i ∷ s) x
+
+  -- number of the indices in s flagged by T
+  cnt : ∀ {ι : Set} → (ι → Bool) → List ι → ℕ
+  cnt T [] = 0
+  cnt T (i ∷ s) = bit (T i) ℕ+ cnt T s
 
   module _ {φ : G₀ → ℤ} {D : ℤ} (Q : IsQuasimorphism φ D) where
     open IsQuasimorphism Q
@@ -119,14 +138,56 @@ module _ {c ℓ} (G : Group c ℓ) where
     handles (snoc {n} {g} a b h) = comb3 (add-le g (comm a b)) (handles h) (comm-le a b)
       (eq-snoc (φ g) (φ (comm a b)) (φ (g *ᴳ comm a b)) D (+ n))
 
+    φ-ε : φ e ≡ + 0
+    φ-ε = odd-zero′ (φ e) (trans (sym (φ-cong ε⁻¹≈ε)) (odd e))
+
     sum-φ : ∀ {ι : Set} → (ι → G₀) → List ι → ℤ
     sum-φ r [] = + 0
     sum-φ r (i ∷ s) = φ (r i) + sum-φ r s
 
-    -- Brooks: the values of φ on the r i add up to φ g + (3|s| + 4γ) D.
-    sum-le : ∀ {ι : Set} {r : ι → G₀} {γ s g} → Decomposes r γ s g →
-             sum-φ r s ℤ.≤ φ g + ((+ 3 * + length s) + (+ 4 * + γ)) * D
-    sum-le {γ = γ} {g = g} (base h) = subst (+ 0 ℤ.≤_) (sym (eq-base (φ g) (+ γ) D)) (handles h)
-    sum-le {r = r} {γ = γ} (cons {i} {s} {g} a d) =
-      comb3 (conj-le a (r i)) (sum-le d) (add-le (conj a (r i)) g)
-        (eq-cons (φ (r i)) (sum-φ r s) (φ g) (φ (conj a (r i))) (φ (conj a (r i) *ᴳ g)) D (+ length s) (+ γ))
+    private
+      -- a conjugate of a trivial element is trivial
+      conj-triv : ∀ a y g → y ≈ e → (conj a y *ᴳ g) ≈ g
+      conj-triv a y g p = begin
+        (((a *ᴳ y) *ᴳ inv a) *ᴳ g) ≈⟨ ∙-cong (∙-cong (∙-cong ≈refl p) ≈refl) ≈refl ⟩
+        (((a *ᴳ e) *ᴳ inv a) *ᴳ g) ≈⟨ ∙-cong (∙-cong (identityʳ a) ≈refl) ≈refl ⟩
+        ((a *ᴳ inv a) *ᴳ g) ≈⟨ ∙-cong (inverseʳ a) ≈refl ⟩
+        (e *ᴳ g) ≈⟨ identityˡ g ⟩
+        g ∎
+        where open import Relation.Binary.Reasoning.Setoid (Group.setoid G)
+              open Group G using (∙-cong; identityʳ; identityˡ; inverseʳ)
+              open Group G using () renaming (refl to ≈refl)
+
+    -- Brooks: the values of φ on the r i add up to φ x + (3 n + 4γ) D, where
+    -- n counts the flagged i; the others have trivial value.
+    sum-le : ∀ {ι : Set} {r : ι → G₀} {T : ι → Bool} {γ s x} →
+             All (λ i → T i ≡ false → r i ≈ e) s → Decomposes r γ s x →
+             sum-φ r s ℤ.≤ φ x + ((+ 3 * + cnt T s) + (+ 4 * + γ)) * D
+    sum-le {γ = γ} _ (base {g} {x} h xe) =
+      subst (+ 0 ℤ.≤_)
+        (sym (trans (cong (λ t → t + ((+ 3 * + 0) + (+ 4 * + γ)) * D) (φ-cong xe)) (eq-base (φ g) (+ γ) D)))
+        (handles h)
+    sum-le {r = r} {T = T} {γ = γ} (tl ∷ᵃ ps) (cons {i} {s} {g} {x} {y} a yr d xe) =
+      step (T i) refl
+      where
+      ih = sum-le {T = T} ps d
+      step : ∀ b → T i ≡ b →
+             φ (r i) + sum-φ r s ℤ.≤ φ x + ((+ 3 * + (bit b ℕ+ cnt T s)) + (+ 4 * + γ)) * D
+      step true _ =
+        subst (λ u → u + sum-φ r s ℤ.≤ φ x + ((+ 3 * + (1 ℕ+ cnt T s)) + (+ 4 * + γ)) * D)
+              (φ-cong yr)
+          (subst (λ v → φ y + sum-φ r s ℤ.≤ v + ((+ 3 * + (1 ℕ+ cnt T s)) + (+ 4 * + γ)) * D)
+                 (φ-cong (Group.sym G xe))
+            (comb3 (conj-le a y) ih (add-le (conj a y) g)
+              (eq-cons (φ y) (sum-φ r s) (φ g) (φ (conj a y)) (φ (conj a y *ᴳ g)) D (+ cnt T s) (+ γ))))
+      step false eq =
+        subst (λ u → u + sum-φ r s ℤ.≤ φ x + ((+ 3 * + cnt T s) + (+ 4 * + γ)) * D) (sym p0)
+          (subst (λ v → + 0 + sum-φ r s ℤ.≤ v + ((+ 3 * + cnt T s) + (+ 4 * + γ)) * D) (sym pxg)
+            (subst (λ u → u ℤ.≤ φ g + ((+ 3 * + cnt T s) + (+ 4 * + γ)) * D)
+                   (sym (ℤₚ.+-identityˡ (sum-φ r s))) ih))
+        where
+        triv = tl eq
+        p0 : φ (r i) ≡ + 0
+        p0 = trans (φ-cong triv) φ-ε
+        pxg : φ x ≡ φ g
+        pxg = φ-cong (Group.trans G xe (conj-triv a y g (Group.trans G yr triv)))
