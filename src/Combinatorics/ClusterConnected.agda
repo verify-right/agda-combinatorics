@@ -7,9 +7,15 @@
 --
 -- `lift-conn`: if a map π from the darts of S to those of S' sends each step of S to a walk of S' and fixes the
 -- real darts of S', then S' is connected whenever S is.
--- `loop-conn` and `bigon-conn`: deleting the edge of a loop face (at a vertex of degree ≥ 3) or of a bigon face
--- (`Combinatorics.ClusterShortFace`) keeps the map connected. π sends the two deleted darts to a neighbouring
--- dart of the surviving edge or of the other bigon edge.
+-- `Skip`: values of σ' = sc (sc σ d) e (deletion of the edge {d, e}) next to the deleted darts.
+-- `LoopConn.loop-conn` and `BigonConn.bigon-conn`: deleting the edge of a loop face (at a vertex of degree ≥ 3) or
+-- of a bigon face (`Combinatorics.ClusterShortFace`) keeps the map connected. π sends the two deleted darts to a
+-- neighbouring dart of the surviving edge or of the other bigon edge.
+--
+-- Use. The pair bound for rotation systems is proved for connected systems under the Euler hypothesis
+-- E + 2 ≤ V + F + 2γ. This is a restatement in connected Euler form. It is not a port of `card_le` from abc-lean,
+-- whose hypothesis `IsMapOfGenus` is a word condition (rim word as a product of vertex conjugates and γ
+-- commutators). The comparison of that condition with the Euler form is not proved.
 module Combinatorics.ClusterConnected where
 
 open import Data.Nat.Base using (ℕ)
