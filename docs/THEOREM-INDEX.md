@@ -66,3 +66,5 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.OrbitCountTwo.three-cycles-two≤` | 3 · cycles π ≤ n + 2 · fixed π + two π, with two π the number of points in orbits of size exactly 2 | `src/Combinatorics/OrbitCountTwo.agda` |
 | `Combinatorics.CyclesFixed.fixed≤cycles` | the number of fixed points of a self-map of Fin n is at most its number of cycles | `src/Combinatorics/CyclesFixed.agda` |
 | `Combinatorics.ClusterRealBoundTwo.real-pair-bound-two` | a real state whose real faces have length ≥ 3, except faces of length 2 whose darts are σ-fixed (isolated edges), has 2·Er ≤ 12·(Vr + γ) | `src/Combinatorics/ClusterRealBoundTwo.agda` |
+| `Combinatorics.ClusterComponents` | `StateC`, `contract-stateC`, `delete-stateC`, `delete-allC` | Padded states with component slack: E + 2(c+1) <= V + F + 2γ; contraction and deletion keep c. |
+| `Combinatorics.ClusterComponentRemoval` | `remove-loop` | Removing a one-vertex one-loop component (σ d = e, σ e = d, α d = e) lowers c by one: V+1, F+0, E+3. |
