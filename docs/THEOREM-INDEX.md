@@ -94,3 +94,4 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.ShortcutCompose` | `sc-cong`, `sc-comp-right`, `sc-comp-left` | `sc` respects pointwise equality; for an injective factor fixing x, sc (f ∘ g) x = sc f x ∘ g (resp. f ∘ sc g x). |
 | `Combinatorics.WordSplit` | `nxt-split2`, `sep` | For distinct letters, the successor map of the cycle a Q b R composed with the transposition of a and b is the product of the cycles (a R) and (b Q). |
 | `Combinatorics.WordContract` | `cont`, `cont-nxt`, `cont2-nxt`, `uniq-del` | Contracting the chord {x, x'} of the cycle x Q x' R gives the product of the successor maps of Q and R; contracting then {y, y'} with y in Q, y' in R gives the successor map of the word C B A D for x A y B x' C y' D. |
+| Combinatorics.WordFaces | alp, alp-in, alp-out, alp-inv, alp-del | padded partner map of a closed word; deleting a pair equals composing with tr x (fl x) |
