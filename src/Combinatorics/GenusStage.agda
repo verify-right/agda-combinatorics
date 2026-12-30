@@ -31,6 +31,8 @@ open import Combinatorics.ClusterMerge using (module Stage)
 open Stage nN hiding (out; module Merge)
 open import Combinatorics.ClusterDecay nN using (push-≥; Adm; Run)
 open import Combinatorics.ClusterPush nN
+open import Combinatorics.ClusterSplice nN _≟E_ using (Rows; Splice; identity; compose; rename; module Single)
+open import Combinatorics.ClusterPartition nN using (module Fibres)
 open import Combinatorics.CardLe nN _≟E_ using (Genus; Dart; _≟D_; fl; ecount; pos-filter; reflect)
 open import Combinatorics.CardLeSym nN _≟E_ using (adm-of-genus)
 open import Combinatorics.RetainedPair nN _≟E_ using (module One)
@@ -57,15 +59,16 @@ module Merge {out : List Dart} {γ : ℕ} (e : Mat) (f : N → N)
     ... | inj₁ p = cong f p
     ... | inj₂ (p , _) = p
 
-    record Partial (xs : List N) : Set₁ where
+    record Partial (M : Rows) (xs : List N) : Set₁ where
       constructor partial
       field
         h : N → N
         valid : ∀ k → h k ≡ k ⊎ h k ≡ f k
         done : ∀ k → k ∈ xs → h k ≡ f k
         rep : Realises out γ (push h e)
+        trace : Splice M (Realises.rows rep) h
 
-    module Advance {xs} (p : Partial xs) (i : N) where
+    module Advance {M xs} (p : Partial M xs) (i : N) where
       open Partial p
       open Realises rep
       j = f i
@@ -75,17 +78,18 @@ module Merge {out : List Dart} {γ : ℕ} (e : Mat) (f : N → N)
       ... | inj₁ eq = eq
       ... | inj₂ eq = trans eq (fixed i)
 
-      skip : h i ≡ j → Partial (i ∷ xs)
-      skip eq = partial h valid covered rep
+      skip : h i ≡ j → Partial M (i ∷ xs)
+      skip eq = partial h valid covered rep trace
         where
         covered : ∀ k → k ∈ (i ∷ xs) → h k ≡ f k
         covered _ (here refl) = eq
         covered k (there m) = done k m
 
       join : h i ≡ i → i ≢ j → ∀ x P Z Q W →
-             rows i ≡ P ++ x ∷ Z → rows j ≡ Q ++ fl x ∷ W → Partial (i ∷ xs)
+             rows i ≡ P ++ x ∷ Z → rows j ≡ Q ++ fl x ∷ W → Partial M (i ∷ xs)
       join hi ne x P Z Q W ei ej = partial (fN ∘ h) ok covered
         (realise M′ unique′ genus-retain counts)
+        (compose trace (Single.single rows out γ unique genus i j ne x P Z Q W ei ej))
         where
         open One rows out γ unique genus i j ne x P Z Q W ei ej
 
@@ -116,12 +120,12 @@ module Merge {out : List Dart} {γ : ℕ} (e : Mat) (f : N → N)
       positive : ∀ {k} → 0 < k → (0 <ᵇ k) ≡ true
       positive {suc k} _ = refl
 
-      witness : h i ≡ i → i ≢ j → 0 < ecount rows i j → Partial (i ∷ xs)
+      witness : h i ≡ i → i ≢ j → 0 < ecount rows i j → Partial M (i ∷ xs)
       witness hi ne pos with pos-filter (λ d → does (fl d ∈? rows j)) (rows i) (positive pos)
       ... | x , m , q with ∈-∃++ m | ∈-∃++ (reflect (fl x ∈? rows j) q)
       ... | P , Z , ei | Q , W , ej = join hi ne x P Z Q W ei ej
 
-      advance : Partial (i ∷ xs)
+      advance : Partial M (i ∷ xs)
       advance with valid i | step i
       ... | inj₂ done-i | _ = skip done-i
       ... | inj₁ hi | inj₁ ji = skip (trans hi (sym ji))
@@ -130,17 +134,25 @@ module Merge {out : List Dart} {γ : ℕ} (e : Mat) (f : N → N)
       ...   | no ne = witness hi ne (subst (0 <_) (sym (exact i j))
         (<-≤-trans pos (push-≥ h e hi target)))
 
-    process : Realises out γ e → ∀ xs → Partial xs
+    process : (r : Realises out γ e) → ∀ xs → Partial (Realises.rows r) xs
     process r [] = partial id (λ _ → inj₁ refl) (λ _ ()) (transport r (λ m n → sym (push-id e m n)))
+      (identity (Realises.rows r))
     process r (i ∷ xs) = Advance.advance (process r xs) i
 
-    finish : Partial (allFin nN) → Realises out γ (push f e)
+    finish : ∀ {M} → Partial M (allFin nN) → Realises out γ (push f e)
     finish p = transport rep (push-cong {f = h} {g = f} {e = e} {d = e}
       (λ k → done k (∈-allFin k)) (λ _ _ → refl))
       where open Partial p
 
+    finished : ∀ {M} (p : Partial M (allFin nN)) → Splice M (Realises.rows (finish p)) f
+    finished p = rename (λ k → done k (∈-allFin k)) trace
+      where open Partial p
+
   merge : Realises out γ e → Realises out γ (push f e)
   merge r = finish (process r (allFin nN))
+
+  splice : ∀ r → Splice (Realises.rows r) (Realises.rows (merge r)) f
+  splice r = finished (process r (allFin nN))
 
 -- Transport along entrywise equality. No function extensionality is
 -- needed for either the weighted hypotheses or the counted conclusion.
@@ -178,3 +190,9 @@ module Iterate (r : Run) (G : ℕ)
 
   stages-adm : ∀ s → Adm γ (e s)
   stages-adm s = admissible (stage s)
+
+  -- One simultaneous pullback for the full history, including
+  -- the original positions of the surviving nonempty rows.
+  splice : ∀ s → Splice (Realises.rows initial) (Realises.rows (stage s)) (Fibres.name r s)
+  splice zero = identity (Realises.rows initial)
+  splice (suc s) = compose (splice s) (Merge.splice (e s) (nxt s) (step s) (stage s))

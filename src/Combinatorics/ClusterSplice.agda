@@ -12,12 +12,13 @@ open import Data.Nat.Base using (ℕ)
 open import Relation.Binary using (DecidableEquality)
 module Combinatorics.ClusterSplice (nN : ℕ) {E : Set} (_≟E_ : DecidableEquality E) where
 
+open import Data.Bool.Base using (Bool)
 open import Algebra using (Group)
 open import Data.Sum.Base using (inj₁; inj₂)
 open import Combinatorics.ClusterMerge using (module Stage)
 open Stage nN using (eq-dec)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Base using (List; []; _∷_; _++_)
+open import Data.List.Base using (List; length; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (∈-resp-↭)
@@ -26,8 +27,11 @@ open import Data.Product.Base using (_×_; _,_; ∃-syntax)
 open import Function.Base using (id; _∘_)
 open import Level using (0ℓ)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; subst; cong)
-open import Combinatorics.ClusterStage nN using (N)
-open import Combinatorics.CardLe nN _≟E_ using (Genus; Dart; fl; fl-fl; wordG)
+open import Combinatorics.ClusterStage nN using (N; pushV)
+open import Combinatorics.ClusterPartition nN using (pushV-comp)
+open import Combinatorics.FinSum using (Σ-cong; Σ-δ; δ)
+open import Data.Nat.Base using (_*_)
+open import Combinatorics.CardLe nN _≟E_ using (Genus; Dart; fl; fl-fl; wordG; filt)
 open import Combinatorics.RetainedPair nN _≟E_ using (module One)
 open import Combinatorics.Quasimorphism using (conj)
 open import Combinatorics.CappedAssembly using (conj-cong; conj-conj; conj-ε-left)
@@ -62,11 +66,15 @@ module Value (G : Group 0ℓ 0ℓ) where
     ... | a , old | b , new = (a ∙ b) ,
       ≈trans old (≈trans (conj-cong G ≈refl new) (conj-conj G a b _))
 
+count : (Dart → Bool) → Rows → N → ℕ
+count p M i = length (filt p (M i))
+
 record Splice (M R : Rows) (f : N → N) : Set₁ where
   field
     send : ∀ {d i} → d ∈ M i → d ∈ R (f i)
     source : ∀ {d k} → d ∈ R k → ∃[ i ] (d ∈ M i × f i ≡ k)
     root : ∀ {d k} → d ∈ R k → f k ≡ k × (∃[ x ] x ∈ M k)
+    sizes : ∀ p k → count p R k ≡ pushV f (count p M) k
     pull : ∀ G → Value.Pull G M R
 
 identity : ∀ M → Splice M M id
@@ -74,6 +82,7 @@ identity M = record
   { send = id
   ; source = λ {d} {k} m → k , m , refl
   ; root = λ {d} m → refl , d , m
+  ; sizes = λ p k → sym (Σ-δ (count p M) k)
   ; pull = λ G → Value.unit G M }
 
 compose : ∀ {M R T f g} → Splice M R f → Splice R T g → Splice M T (g ∘ f)
@@ -81,6 +90,8 @@ compose {M} {R} {T} {f} {g} p q = record
   { send = λ m → B.send (A.send m)
   ; source = src
   ; root = rt
+  ; sizes = λ b k → trans (B.sizes b k)
+      (trans (Σ-cong λ i → cong (δ (g i) k *_) (A.sizes b i)) (pushV-comp g f (count b M) k))
   ; pull = λ G → Value.join G {M} {R} {T} keep (A.pull G) (B.pull G) }
   where
   module A = Splice p
@@ -101,6 +112,8 @@ rename {M} {R} fg p = record
   { send = λ {d} {i} m → subst (λ n → d ∈ R n) (fg i) (send m)
   ; source = λ m → let i , a , eq = source m in i , a , trans (sym (fg i)) eq
   ; root = λ {d} {k} m → let fix , a = root m in trans (sym (fg k)) fix , a
+  ; sizes = λ b k → trans (sizes b k)
+      (Σ-cong λ i → cong (λ j → δ j k * count b M i) (fg i))
   ; pull = pull }
   where open Splice p
 
@@ -143,4 +156,4 @@ module Single (M : Rows) (out : List Dart) (γ : ℕ) (u : ∀ i → Unique (M i
       ... | nx , ny = f′-else nx ny
 
   single : Splice M M′ fN
-  single = record { send = send ; source = origin ; root = root ; pull = pull }
+  single = record { send = send ; source = origin ; root = root ; sizes = count-push ; pull = pull }
