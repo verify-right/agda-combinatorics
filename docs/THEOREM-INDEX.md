@@ -113,6 +113,7 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | `Combinatorics.FinalCap` | `suffix` | `Prod` on `map just s ++ [nothing]` splits as `R * (h * (inv O * inv h))`. |
 | `Combinatorics.ContractGen` | `generated` | A valid system contracts to closed traced words. The merge is `B ++ A`. `c` is the terminal length. |
 | `Combinatorics.GenusAssemble` | `assemble` | Ordinary words, a contraction of the cap, a trace and Euler's count give `CardLe.Genus` on `toM` and `toOut`. |
+| `Combinatorics.RetainedPair` | `One.merge-↭`, `unique′`, `genus-retain` | Join adjacent rows, keeping the pair as consecutive opposite darts. The genus witness and boundary persist. |
 | `Combinatorics.CappedGenus` | `euler-loops`, `handles-genus` | A contraction from `Ls` to a traced loop-only list of handle count `n` carries Euler's formula back to `Ls`. If `Ls` also has Euler genus `γ` for that component count, then `n ≡ γ`. Not `CardLe.Genus`. |
 | `Combinatorics.ShortcutCompose` | `sc-cong`, `sc-comp-right`, `sc-comp-left` | `sc` respects pointwise equality; for an injective factor fixing x, sc (f ∘ g) x = sc f x ∘ g (resp. f ∘ sc g x). |
 | `Combinatorics.WordSplit` | `nxt-split2`, `sep` | For distinct letters, the successor map of the cycle a Q b R composed with the transposition of a and b is the product of the cycles (a R) and (b Q). |
