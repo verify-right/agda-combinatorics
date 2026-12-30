@@ -378,3 +378,107 @@ module One
     leg′ : ∀ {d v} → d ∈ out → fl d ∈ M′ v → ⊥
     leg′ {d} {v} md mv with origin {v} {fl d} mv
     ... | u , m , _ = leg {d} {u} md m
+
+  -- Any filtered count pushes forward as a vector. Flipping the darts
+  -- between applications gives the push in the second coordinate too.
+  open import Data.List.Base using (length)
+  open import Data.List.Relation.Binary.Permutation.Propositional using ()
+    renaming (refl to stop; swap to swapP; trans to chainP)
+  open import Data.List.Membership.DecPropositional _≟D_ using (_∈?_)
+  open import Relation.Nullary.Decidable using (does)
+  open import Data.Nat.Base using (_+_; _*_; suc)
+  open import Data.Nat.Properties using (*-distribʳ-+)
+  open import Combinatorics.FinSum using (Σ-cong; Σ-+; Σ-0; Σ-δ; δ; δ-≡; δ-≢)
+  open import Combinatorics.CardLe nN _≟E_ using (ecount; filt)
+  open import Combinatorics.CardLeSym nN _≟E_ using (ecount-sym)
+  open Stage nN using (pushV; push)
+
+  count : (Dart → Bool) → List Dart → ℕ
+  count p l = length (filt p l)
+
+  count-++ : ∀ p l r → count p (l ++ r) ≡ count p l + count p r
+  count-++ p [] r = refl
+  count-++ p (d ∷ l) r with p d
+  ... | true = cong suc (count-++ p l r)
+  ... | false = count-++ p l r
+
+  count-↭ : ∀ p {l r} → l ↭ r → count p l ≡ count p r
+  count-↭ p stop = refl
+  count-↭ p (chainP s t) = trans (count-↭ p s) (count-↭ p t)
+  count-↭ p (prep d s) with p d
+  ... | true = cong suc (count-↭ p s)
+  ... | false = count-↭ p s
+  count-↭ p (swapP d e s) with p d | p e
+  ... | true | true = cong (suc ∘ suc) (count-↭ p s)
+  ... | true | false = cong suc (count-↭ p s)
+  ... | false | true = cong suc (count-↭ p s)
+  ... | false | false = count-↭ p s
+
+  δi : ∀ a → δ (fN a) i ≡ 0
+  δi a = δ-≢ (go (a ≟N i))
+    where
+    go : Dec (a ≡ i) → fN a ≢ i
+    go (yes refl) e = i≢j (trans (sym e) fN-i)
+    go (no ne) e = ne (trans (sym (fN-stay ne)) e)
+
+  δj : ∀ a → δ (fN a) j ≡ δ a i + δ a j
+  δj a = go (a ≟N i)
+    where
+    go : Dec (a ≡ i) → δ (fN a) j ≡ δ a i + δ a j
+    go (yes refl) = trans (δ-≡ fN-i)
+      (sym (cong₂ _+_ (δ-≡ {x = i} refl) (δ-≢ i≢j)))
+    go (no ne) = trans (cong (λ z → δ z j) (fN-stay ne))
+      (sym (cong (_+ δ a j) (δ-≢ ne)))
+
+  δelse : ∀ k → k ≢ i → k ≢ j → ∀ a → δ (fN a) k ≡ δ a k
+  δelse k ki kj a = go (a ≟N i)
+    where
+    go : Dec (a ≡ i) → δ (fN a) k ≡ δ a k
+    go (yes refl) = trans (δ-≢ (λ e → kj (trans (sym e) fN-i))) (sym (δ-≢ (ki ∘ sym)))
+    go (no ne) = cong (λ z → δ z k) (fN-stay ne)
+
+  count-push : ∀ p k → count p (M′ k) ≡ pushV fN (count p ∘ M) k
+  count-push p k = go (k ≟N i) (k ≟N j)
+    where
+    w = count p ∘ M
+    go : Dec (k ≡ i) → Dec (k ≡ j) → count p (M′ k) ≡ pushV fN w k
+    go (yes refl) _ = trans (cong (count p) M′i)
+      (sym (trans (Σ-cong λ a → cong (_* w a) (δi a)) (Σ-0 {nN})))
+    go _ (yes refl) = trans (sym (count-↭ p merge-↭))
+      (trans (count-++ p (M i) (M j)) (sym (trans
+        (Σ-cong λ a → trans (cong (_* w a) (δj a)) (*-distribʳ-+ (w a) (δ a i) (δ a j)))
+        (trans (Σ-+ (λ a → δ a i * w a) (λ a → δ a j * w a))
+          (cong₂ _+_ (Σ-δ w i) (Σ-δ w j))))))
+    go (no ki) (no kj) = trans (cong (count p) (rows-stay ki kj))
+      (sym (trans (Σ-cong λ a → cong (_* w a) (δelse k ki kj a)) (Σ-δ w k)))
+
+  partner : List Dart → Dart → Bool
+  partner l d = does (fl d ∈? l)
+
+  cross-sym : ∀ l r → Unique l → Unique r → count (partner r) l ≡ count (partner l) r
+  cross-sym l r ul ur = trans (sym (cong₂ (λ s t → count (partner t) s) li rj))
+    (trans (ecount-sym {M = rows} unique-rows i j)
+      (cong₂ (λ t s → count (partner s) t) rj li))
+    where
+    rows : N → List Dart
+    rows k with k ≟N i
+    ... | yes _ = l
+    ... | no _ = r
+    unique-rows : ∀ k → Unique (rows k)
+    unique-rows k with k ≟N i
+    ... | yes _ = ul
+    ... | no _ = ur
+    li : rows i ≡ l
+    li with i ≟N i
+    ... | yes _ = refl
+    ... | no ne = ⊥-elim (ne refl)
+    rj : rows j ≡ r
+    rj with j ≟N i
+    ... | yes eq = ⊥-elim (i≢j (sym eq))
+    ... | no _ = refl
+
+  ecount-push : ∀ m n → ecount M′ m n ≡ push fN (ecount M) m n
+  ecount-push m n = trans (count-push (partner (M′ n)) m) (Σ-cong λ a →
+    cong (δ (fN a) m *_) (trans (cross-sym (M a) (M′ n) (U a) (unique′ n))
+      (trans (count-push (partner (M a)) n) (Σ-cong λ b →
+        cong (δ (fN b) n *_) (ecount-sym U b a)))))
