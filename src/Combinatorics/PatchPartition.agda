@@ -35,6 +35,8 @@ open import Combinatorics.CardLe nN _≟E_ using (Genus; Dart; fl)
 open import Combinatorics.ClusterSplice nN _≟E_ using (Splice; Rows)
 open import Combinatorics.GenusStage nN _≟E_ using (module Realises)
 open import Combinatorics.GenusSeparator nN _≟E_ using (module Divide)
+open import Combinatorics.ClusterPorts nN _≟E_ using (module Patch)
+open import Combinatorics.PortAssignments _≟E_ (Fin q) using (Labels; Assignment; project; extend; reads; agree; Separated; section)
 open import Combinatorics.NetworkElimination S _≟E_ q using (Weight; eval; eval-cong; update)
 open import Combinatorics.NetworkContraction S nN _≟E_ q using (Reads; module Partition)
 open import Combinatorics.FinSum using (Σ)
@@ -110,3 +112,42 @@ module Network {M : Rows} {boundary γ}
                      C.grouped xs b * (port-count × z)
     extract b = trans (Prod.∑-distrib-+ (λ k → entry xs k b) (λ k → length (ordered k) × z))
       (*-congˡ (powers (length ∘ ordered) z))
+
+  -- No edge name labels two slots of the same patch. In particular
+  -- even vectors chosen independently of the rest of the network
+  -- extend to assignments on the original edge names.
+  separated : ∀ k → Separated (ordered k)
+  separated k a b = clash (proj₁ (Q.port-in b))
+    where
+    module Q = Patch (D.splice s) T.unique T.genus k
+    open import Data.Product.Base using (proj₂)
+    clash = proj₂ (Q.port-in a)
+
+  module Tables (xs : List E) (all : ∀ i j d → d ∈ M i → fl d ∈ M j → proj₁ d ∈ xs)
+    (base : Assignment) where
+
+    Tensor : N → Set c
+    Tensor k = Labels (ordered k) → A
+
+    table : ∀ k → Tensor k
+    table k v = entry xs k (extend (ordered k) v base)
+
+    evaluate : ∀ k a → table k (project (ordered k) a) ≈ entry xs k a
+    evaluate k a = reads-ports xs all k _ a (λ d m → reads (ordered k) a base m)
+
+    -- The choice of default labels has no effect, even at a vector
+    -- which did not come from the supplied outer assignment.
+    independent : ∀ k v b → table k v ≈ entry xs k (extend (ordered k) v b)
+    independent k v b = subst (λ u → table k u ≈ entry xs k (extend (ordered k) v b))
+      (section (ordered k) (distinct k) (separated k) v b) (evaluate k (extend (ordered k) v b))
+
+    replace : (p : ∀ k → Tensor k) → (∀ k v → table k v ≈ p k v) → ∀ a →
+      value xs a ≈ model xs (λ k b → p k (project (ordered k) b)) a
+    replace p same = exchange xs (λ k b → p k (project (ordered k) b))
+      (λ k b → trans (sym (evaluate k b)) (same k (project (ordered k) b)))
+
+    marked-table : ∀ z a →
+      model xs (λ k b → table k (project (ordered k) b) * (length (ordered k) × z)) a ≈
+      value xs a * (port-count × z)
+    marked-table z a = trans (eval-cong shared xs
+      (λ b → Prod.sum-cong-≋ λ k → *-congʳ (evaluate k b)) a) (marked xs z a)
