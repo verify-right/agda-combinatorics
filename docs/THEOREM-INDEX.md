@@ -127,3 +127,14 @@ Origin: the Lean code, paper or textbook cited in the comments of the module. A 
 | Combinatorics.WordCross | faces-cross, Torus.faces-torus | crossing step adds four faces (padded) when V ≠ []; the torus word x y x⁻¹ y⁻¹ has N−3 |
 | Combinatorics.WordAdjacent | Adj.faces-adjacent, Pair.faces-pair | adjacent pair d d⁻¹ deleted adds one face (padded); word d d⁻¹ has the identity as face permutation |
 | Combinatorics.WordEuler | faces-trace | for a matched word with a trace of n crossing steps, 2·cycles φ_w + length w + 4n = 2N + ε w (Euler genus formula, padded) |
+
+## Group actions and Möbius inversion
+
+| Module | Result | Origin |
+|---|---|---|
+| [`Combinatorics.GroupActionCount`](../src/Combinatorics/GroupActionCount.agda) | `count-bij`, `count-fibres`; for a decidable equivalence relation on Fin n, `partition` sums over classes and `invariant-count` gives k^(number of classes) class-constant maps. | Standard |
+| [`Combinatorics.GroupAction`](../src/Combinatorics/GroupAction.agda) | `orbit-stabilizer`: |G| = |orbit x| · |stabiliser x|; `orbit-stabilizer↔` is the bijection, with transporting elements found by search. | Stanley, EC2 §7.24 |
+| [`Combinatorics.Burnside`](../src/Combinatorics/Burnside.agda) | `burnside`: #orbits · |G| = Σ_g |Fix g|. `polya`: for k-colourings, #orbits · |G| = Σ_g k^c(g), given a `CycleRelation` for each g. | Stanley, EC2 Lemma 7.24.5, Theorem 7.24.4; Mathlib `MulAction.sum_card_fixedBy_eq_card_orbits_mul_card_group` |
+| [`Combinatorics.CycleIndex`](../src/Combinatorics/CycleIndex.agda) | For an injective φ on Fin N: `returns⇒∣`, `fixed-divisors` (|Fix φᵐ| = Σ_{d∣m} #points of period d), `exact-cycles`, `cycle-type-sum`, `invariant-colourings`, `cycle-index-monomial`. | Stanley, EC1 §1.3; EC2 §7.24 |
+| [`Combinatorics.Necklace`](../src/Combinatorics/Necklace.agda) | `necklace-count`: #necklaces · n = Σ_{g<n} k^gcd(g,n). `primitive-divisor-sum`: kⁿ = Σ_{d∣n} P(d); `primitive-necklaces`: P(d) = d · M(d); `lyndon-divisor-sum`: kⁿ = Σ_{d∣n} d · M(d). Examples: `examples/agda/NecklaceExamples.agda`. | Stanley, EC2 §7.24; Moreau 1872 |
+| [`Combinatorics.PosetMobius`](../src/Combinatorics/PosetMobius.agda) | On a finite poset over a commutative ring: `zeta-invert`, `invert-zeta`, `zeta-μ`, `mobius-inversion`. Example: `examples/agda/BurnsidePosetExamples.agda`. | Rota 1964, Proposition 2; Stanley, EC1 Proposition 3.7.1 |
