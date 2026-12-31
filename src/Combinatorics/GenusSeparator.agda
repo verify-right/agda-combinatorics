@@ -26,7 +26,11 @@ open import Combinatorics.ClusterPairs nN using (Σ-const)
 open import Combinatorics.FinSum using (Σ-mono)
 open import Combinatorics.CardLe nN _≟E_ using (Dart; Genus; ecount)
 open import Combinatorics.CardLeSym nN _≟E_ using (ecount-sym)
-open import Combinatorics.GenusStage nN _≟E_ using (realise; module Iterate)
+open import Combinatorics.GenusStage nN _≟E_ using (realise; module Realises; module Iterate)
+open import Combinatorics.PortContraction nN _≟E_ using (module Contract)
+open import Combinatorics.ClusterPortCount nN _≟E_ using (module Words)
+open import Combinatorics.ClusterHistory nN using (module Verify)
+open import Combinatorics.ClusterPaths nN using (module Connected)
 open import Combinatorics.DartCounts nN _≟E_ using (module Count)
 
 private
@@ -54,17 +58,36 @@ module Divide {M : N → List Dart} {boundary γ}
     module I = Iterate r G rule (realise M u gen (λ _ _ → refl))
     module S = Stages r G γ rule (ecount-sym u) I.stages-adm
 
-    total : Run.V r ≡ nN
-    total = trans (Σ-const nN 1) (*-identityʳ nN)
+    vertex-total : Run.V r ≡ nN
+    vertex-total = trans (Σ-const nN 1) (*-identityʳ nN)
 
-  open I public using (stage; stages-adm)
+    module V = Verify r G rule (ecount-sym u)
+    module C = Connected r G rule (ecount-sym u)
+
+  open V public using (Cover; Pass; Closed; sound; complete; patch-fibre)
+  open C public using (path; through)
+  open I public using (stage; stages-adm; splice)
   open S public using (cutS; massS)
+
+  module Patches (s : ℕ) where
+    private
+      open Realises (stage s) using (unique; genus)
+      module P = Contract (splice s) unique genus
+      module W = Words (splice s) unique gen genus
+    open P public using (ordered; distinct; contracted; module Lift)
+
+    total : ΣN (λ k → length (ordered k)) ≡ ports (name s)
+    total = W.total
+
+    lengths : (∀ i → length (M i) ≤ 4) → ∀ k →
+      length (ordered k) ≤ 4 * pushV (name s) (λ _ → 1) k
+    lengths = W.local-le 4
 
   card-cut-add-two : ∀ s B → (∀ n → massS s n ≤ B) → (∀ n → massS (suc s) n ≤ B) →
     96 * (G * cutS (suc (suc s))) ≤ 95 * (G * cutS s) + (4 * nN + γ * B)
   card-cut-add-two s B h k = subst
     (λ v → 96 * (G * cutS (suc (suc s))) ≤ 95 * (G * cutS s) + (4 * v + γ * B))
-    total (S.card-cut-add-two s B h k)
+    vertex-total (S.card-cut-add-two s B h k)
 
   module Small (deg : ∀ n → length (M n) ≤ 4) where
     private
@@ -76,7 +99,7 @@ module Divide {M : N → List Dart} {boundary γ}
 
       cut0 : cutS 0 ≤ 4 * Run.V r
       cut0 = ≤-trans (Σ-mono degree) (≤-reflexive
-        (trans (Σ-const nN 4) (trans (*-comm nN 4) (cong (4 *_) (sym total)))))
+        (trans (Σ-const nN 4) (trans (*-comm nN 4) (cong (4 *_) (sym vertex-total)))))
 
     clusterMass-le : ∀ s n → massS s n ≤ 4 * (G + 1) * 49 ^ s
     clusterMass-le = S.clusterMass-le start
@@ -85,10 +108,13 @@ module Divide {M : N → List Dart} {boundary γ}
     size-le s n = subst (λ v → 4 * v ≤ 4 * (G + 1) * 49 ^ s) (vertices s n)
       (≤-trans (m≤m+n _ (G * out (Run.e r s) n)) (clusterMass-le s n))
 
+    ordered-le : ∀ s k → length (Patches.ordered s k) ≤ 4 * (G + 1) * 49 ^ s
+    ordered-le s k = ≤-trans (Patches.lengths s deg k) (size-le s k)
+
     card-cut-le : ∀ g → G ≡ 2 ^ g →
       G * cutS (192 * g) ≤ 8 * nN + γ * (4 * (G + 1) * 49 ^ (192 * g))
     card-cut-le g eq = subst (λ v → G * cutS (192 * g) ≤ 8 * v + γ * (4 * (G + 1) * 49 ^ (192 * g)))
-      total (S.card-cut-le start cut0 g eq)
+      vertex-total (S.card-cut-le start cut0 g eq)
 
     ports-le : ∀ g → G ≡ 2 ^ g →
       G * ports (name (192 * g)) ≤ 8 * nN + G * legs + γ * (4 * (G + 1) * 49 ^ (192 * g))

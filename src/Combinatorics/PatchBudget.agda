@@ -88,11 +88,12 @@ module Discs {k : ℕ} (r : ℕ) (v : Fin k → ℕ)
     module B = Budget G {{m^n≢0 2 r}}
 
   ports legs : Fin k → ℕ
-  ports i = D.ports i (D.name i (192 * r))
+  ports i = Σ (v i) (λ j → length (D.Patches.ordered i (192 * r) j))
   legs i = D.legs i
 
   fits : ∀ V L → Σ k v ≤ V → Σ k legs ≤ L → Σ k ports ≤ B.cap V L
   fits V L = B.batch ports v legs V L individual
     where
     individual : ∀ i → G * ports i ≤ 8 * v i + G * legs i
-    individual i = ≤-trans (D.Small.ports-le i (deg i) r refl) (≤-reflexive (+-identityʳ _))
+    individual i = ≤-trans (≤-reflexive (cong (G *_) (D.Patches.total i (192 * r))))
+      (≤-trans (D.Small.ports-le i (deg i) r refl) (≤-reflexive (+-identityʳ _)))

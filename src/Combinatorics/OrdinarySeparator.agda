@@ -14,7 +14,8 @@ open import Data.List.Base using (length; lookup)
 open import Data.List.Properties using (length-map)
 open import Data.Nat.Base using (_+_; _*_; _^_; _≤_)
 open import Data.Nat.Properties using (≤-trans; ≤-reflexive)
-open import Relation.Binary.PropositionalEquality using (subst)
+open import Relation.Binary.PropositionalEquality using (subst; sym)
+open import Combinatorics.FinSum using (Σ)
 open import Combinatorics.CappedSystem fl inv free using (Ordinary)
 open import Combinatorics.CappedDart fl inv free using (toDart; toM; ≟E)
 open import Combinatorics.OrdinaryGenus fl inv free using (module Compute)
@@ -32,11 +33,19 @@ module Divide {Ls out} (o : Ordinary Ls out) (deg : ∀ i → length (lookup Ls 
 
     module B = D.Small degree
 
-  open D public using (r; name; cutS; massS; ports; stage; stages-adm; card-cut-add-two; cut-count)
-  open B public using (clusterMass-le; size-le; card-cut-le)
+  open D public using (r; name; cutS; massS; ports; stage; stages-adm; card-cut-add-two; cut-count;
+    splice; module Patches; path; through; Cover; Pass; Closed; sound; complete; patch-fibre)
+  open B public using (clusterMass-le; size-le; ordered-le; card-cut-le)
 
   ports-le : ∀ g → G ≡ 2 ^ g → G * ports (name (192 * g)) ≤
     8 * length Ls + G * length out + genus * (4 * (G + 1) * 49 ^ (192 * g))
   ports-le g eq = subst (λ l → G * ports (name (192 * g)) ≤
     8 * length Ls + G * l + genus * (4 * (G + 1) * 49 ^ (192 * g)))
     (Boundary.legs-count o (Compute.decomposition o)) (B.ports-le g eq)
+
+  ordered-total-le : ∀ g → G ≡ 2 ^ g →
+    G * Σ (length Ls) (λ k → length (Patches.ordered (192 * g) k)) ≤
+    8 * length Ls + G * length out + genus * (4 * (G + 1) * 49 ^ (192 * g))
+  ordered-total-le g eq = subst (λ p → G * p ≤
+    8 * length Ls + G * length out + genus * (4 * (G + 1) * 49 ^ (192 * g)))
+    (sym (Patches.total (192 * g))) (ports-le g eq)
